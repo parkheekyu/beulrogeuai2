@@ -31,6 +31,11 @@ export default function AiAutoFill({ onDataFilled }: AiAutoFillProps) {
         keyword: keyword.trim()
       });
       
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.message || '서버 오류가 발생했습니다');
+      }
+      
       const data: AutoFillResponse = await response.json();
       
       onDataFilled({
