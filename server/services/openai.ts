@@ -1,0 +1,208 @@
+import OpenAI from "openai";
+
+// the newest OpenAI model is "gpt-4o" which was released May 13, 2024. do not change this unless explicitly requested by the user
+const openai = new OpenAI({ 
+  apiKey: process.env.OPENAI_API_KEY || process.env.OPENAI_API_KEY_ENV_VAR || "default_key" 
+});
+
+interface AutoFillRequest {
+  keyword: string;
+}
+
+interface AutoFillResponse {
+  mainKeyword: string;
+  relatedKeywords: string;
+  topic: string;
+  title: string;
+  subtitles: string[];
+  category: string;
+  targetAudience: string;
+  problem: string;
+  solution: string;
+  actionInduction: string;
+  businessProfile: {
+    writerName: string;
+    businessName: string;
+    position: string;
+    experience: string;
+    achievements: string;
+    specialties: string;
+    differentiators: string;
+    credentials: string;
+    contact: string;
+  };
+}
+
+export async function generateAutoFillData(request: AutoFillRequest): Promise<AutoFillResponse> {
+  const { keyword } = request;
+  
+  const prompt = `"${keyword}"라는 키워드를 기반으로 칼럼 작성 정보를 JSON 형식으로 생성해주세요.
+
+응답 형식:
+{
+  "mainKeyword": "${keyword}",
+  "relatedKeywords": "관련키워드1, 관련키워드2, 관련키워드3, 관련키워드4, 관련키워드5",
+  "topic": "주제 설명",
+  "title": "${keyword} 관련 매력적인 제목",
+  "subtitles": ["방법1", "방법2", "방법3"],
+  "category": "speech",
+  "targetAudience": "${keyword}에 관심있는 사람들",
+  "problem": "${keyword} 관련 주요 문제점",
+  "solution": "${keyword} 해결 방법",
+  "actionInduction": "전문가 상담 받기",
+  "businessProfile": {
+    "writerName": "김전문",
+    "businessName": "${keyword} 전문 센터",
+    "position": "대표 전문가",
+    "experience": "10년 경력의 ${keyword} 전문가",
+    "achievements": "1000명 이상 성공 사례",
+    "specialties": "${keyword} 관련 전문 분야",
+    "differentiators": "차별화된 접근 방법",
+    "credentials": "관련 자격증",
+    "contact": "1588-0000"
+  }
+}
+
+위 형식으로만 응답하고 다른 텍스트는 포함하지 마세요.`;
+
+  try {
+    const response = await openai.chat.completions.create({
+      model: "gpt-4o",
+      messages: [{ role: "user", content: prompt }],
+      response_format: { type: "json_object" },
+    });
+
+    const content = response.choices[0].message.content;
+    if (!content) {
+      throw new Error("No content received from OpenAI");
+    }
+
+    return JSON.parse(content);
+  } catch (error) {
+    console.error('OpenAI auto-fill error:', error);
+    throw new Error(`AI 자동 추천 중 오류가 발생했습니다: ${error instanceof Error ? error.message : 'Unknown error'}`);
+  }
+}
+
+interface ColumnGenerationRequest {
+  mainKeyword: string;
+  relatedKeywords: string;
+  topic: string;
+  title: string;
+  subtitles: string[];
+  category: string;
+  targetAudience: string;
+  problem: string;
+  solution: string;
+  actionInduction: string;
+  businessProfile: {
+    writerName: string;
+    businessName: string;
+    position: string;
+    experience: string;
+    achievements: string;
+    specialties: string;
+    differentiators: string;
+    credentials: string;
+    contact: string;
+  };
+  pdfContent?: string;
+}
+
+export async function generateColumn(request: ColumnGenerationRequest): Promise<string> {
+  const {
+    mainKeyword,
+    relatedKeywords,
+    topic,
+    title,
+    subtitles,
+    category,
+    targetAudience,
+    problem,
+    solution,
+    actionInduction,
+    businessProfile,
+    pdfContent
+  } = request;
+
+  const relatedKeywordsList = relatedKeywords.split(',').map(k => k.trim()).filter(k => k);
+  
+  const prompt = `다음 조건에 맞는 전문적인 칼럼을 작성해주세요.
+
+**글쓴이 정보:**
+- 이름: ${businessProfile.writerName}
+- 소속: ${businessProfile.businessName}
+- 직책: ${businessProfile.position}
+- 경력: ${businessProfile.experience}
+- 주요 성과: ${businessProfile.achievements}
+- 전문 분야: ${businessProfile.specialties}
+- 차별점: ${businessProfile.differentiators}
+- 자격증/인증: ${businessProfile.credentials}
+- 연락처: ${businessProfile.contact}
+
+**기본 정보:**
+- 목표 키워드: ${mainKeyword} (제목에 1회, 본문에 5회 총 6회 사용)
+- 연관 키워드: ${relatedKeywordsList.join(', ')} (본문 전체에 자연스럽게 분산 배치)
+- 주제: ${topic}
+- 제목: ${title}
+- 카테고리: ${category}
+
+**타겟 및 문제:**
+- 타겟 독자: ${targetAudience}
+- 핵심 문제: ${problem}
+- 해결 방향: ${solution}
+- 액션 유도: ${actionInduction}
+
+**구조 요구사항:**
+소제목 1: ${subtitles[0]}
+소제목 2: ${subtitles[1]}
+소제목 3: ${subtitles[2]}
+
+**작성 가이드라인:**
+1. 2000-3000자 분량으로 작성
+2. 중학생도 이해할 수 있는 쉬운 언어 사용
+3. 구체적인 사례와 비유 활용
+4. 목표 키워드 "${mainKeyword}"를 제목에 1회, 본문에 5회 자연스럽게 배치
+5. 연관 키워드들을 본문 전체에 고르게 분산 배치
+6. 글쓴이 정보를 활용하여 가치입증 부분을 개인화하여 작성
+
+**칼럼 구조:**
+① 도입부:
+- 가치입증: 글쓴이의 이름, 소속, 경력, 성과를 자연스럽게 활용하여 전문성 강조
+- 마인드 리딩: 독자의 현재 상황 공감
+- 공감: 개인적 경험 공유 (글쓴이의 전문성과 연결)
+- 문제해결: 해결책 제시 예고
+- 보상: 읽을 때의 혜택
+
+② 본론부 (각 소제목별):
+- 주장: 핵심 메시지
+- 근거: 이론적 배경 (글쓴이의 전문성 활용)
+- 사례/스토리/예시: 구체적 방법
+- 결론: 요약 및 강조
+
+③ 결론부:
+- 암시: 깨달음 유도
+- 독려: 행동 촉구 (연락처 정보 자연스럽게 포함)
+- 기대: 추가 콘텐츠 안내
+
+${pdfContent ? `**참고자료:**\n${pdfContent}` : ''}
+
+위 조건을 모두 만족하는 완성된 칼럼을 작성해주세요. 글쓴이의 개인적인 브랜딩과 전문성이 자연스럽게 드러나도록 하고, 독자가 끝까지 읽고 싶어하는 매력적인 내용으로 구성해주세요.`;
+
+  try {
+    const response = await openai.chat.completions.create({
+      model: "gpt-4o",
+      messages: [{ role: "user", content: prompt }],
+    });
+
+    const content = response.choices[0].message.content;
+    if (!content) {
+      throw new Error("No content received from OpenAI");
+    }
+
+    return content;
+  } catch (error) {
+    console.error('OpenAI column generation error:', error);
+    throw new Error(`칼럼 생성 중 오류가 발생했습니다: ${error instanceof Error ? error.message : 'Unknown error'}`);
+  }
+}
