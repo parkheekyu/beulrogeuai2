@@ -1,7 +1,7 @@
 import type { Express, Request } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { generateAutoFillData, generateColumn } from "./services/openai";
+import { generateAutoFillData, generateColumn } from "./services/gemini";
 import { insertColumnSchema } from "@shared/schema";
 import multer from "multer";
 import { z } from "zod";
