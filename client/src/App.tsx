@@ -6,7 +6,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import Sidebar from "@/components/layout/sidebar";
 import ColumnGenerator from "@/pages/column-generator";
 import BusinessProfile from "@/pages/business-profile";
-import BlogWriter from "@/pages/blog-writer";
+import ContentExtractor from "@/pages/content-extractor";
 import SeoOptimizer from "@/pages/seo-optimizer";
 import NotFound from "@/pages/not-found";
 
@@ -15,7 +15,7 @@ function Router() {
     <Switch>
       <Route path="/" component={ColumnGenerator} />
       <Route path="/business-profile" component={BusinessProfile} />
-      <Route path="/blog-writer" component={BlogWriter} />
+      <Route path="/content-extractor" component={ContentExtractor} />
       <Route path="/seo-optimizer" component={SeoOptimizer} />
       <Route component={NotFound} />
     </Switch>

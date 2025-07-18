@@ -10,16 +10,16 @@ const navigationItems = [
     path: "/business-profile",
   },
   {
+    id: "content-extractor",
+    label: "글감 추출기",
+    icon: PenTool,
+    path: "/content-extractor",
+  },
+  {
     id: "column-generator",
     label: "칼럼 생성기",
     icon: FileText,
     path: "/",
-  },
-  {
-    id: "blog-writer", 
-    label: "블로그 작성기",
-    icon: PenTool,
-    path: "/blog-writer",
   },
   {
     id: "seo-optimizer",

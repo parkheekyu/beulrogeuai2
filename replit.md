@@ -39,8 +39,9 @@ Preferred communication style: Simple, everyday language.
 - **Korean Language Support**: Specialized prompts for Korean content
 
 ### Content Management
+- **Business Profile Management**: Separate tab for managing business information that can be reused across services
+- **Content Extractor**: AI-powered content idea extraction from single query commands
 - **Column Generator**: Main feature for creating SEO-optimized articles
-- **Business Profile Management**: Integrated business information for personalized content
 - **Keyword Analysis**: Real-time keyword density and optimization tracking
 - **PDF Upload**: File processing capability for content extraction
 

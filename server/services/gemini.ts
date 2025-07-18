@@ -71,7 +71,7 @@ export async function generateAutoFillData(request: AutoFillRequest): Promise<Au
 
   try {
     const response = await ai.models.generateContent({
-      model: "gemini-2.5-flash",
+      model: "gemini-2.0-flash-exp",
       config: {
         responseMimeType: "application/json",
         responseSchema: {
@@ -231,7 +231,7 @@ ${pdfContent ? `**참고자료:**\n${pdfContent}` : ''}
 
   try {
     const response = await ai.models.generateContent({
-      model: "gemini-2.5-pro",
+      model: "gemini-2.0-flash-exp",
       contents: prompt,
     });
 
@@ -244,5 +244,118 @@ ${pdfContent ? `**참고자료:**\n${pdfContent}` : ''}
   } catch (error) {
     console.error('Gemini column generation error:', error);
     throw new Error(`칼럼 생성 중 오류가 발생했습니다: ${error instanceof Error ? error.message : 'Unknown error'}`);
+  }
+}
+
+interface ContentExtractionRequest {
+  query: string;
+}
+
+interface ContentIdea {
+  title: string;
+  description: string;
+  targetAudience: string;
+  keywords: string[];
+  hook: string;
+  outline: string[];
+  trend: string;
+}
+
+interface ContentExtractionResponse {
+  mainTopic: string;
+  contentIdeas: ContentIdea[];
+  trendAnalysis: string;
+  marketInsights: string;
+  recommendations: string;
+}
+
+export async function extractContent(request: ContentExtractionRequest): Promise<ContentExtractionResponse> {
+  const { query } = request;
+  
+  const prompt = `"${query}"에 대한 심도 있는 글감 추출을 위해 다음 조건으로 분석해주세요:
+
+1. **주제 분석**: "${query}"의 핵심 주제와 키워드 분석
+2. **트렌드 분석**: 2024년 현재 이 주제의 트렌드와 동향
+3. **시장 인사이트**: 타겟 독자, 관심사, 니즈 분석
+4. **글감 아이디어**: 5개의 구체적인 글감 추출
+
+각 글감마다 다음을 포함해주세요:
+- 매력적인 제목
+- 상세한 설명
+- 타겟 독자
+- 관련 키워드 (5개)
+- 후킹 포인트
+- 3-5개의 개요
+- 현재 트렌드와의 연관성
+
+응답 형식:
+{
+  "mainTopic": "주제명",
+  "contentIdeas": [
+    {
+      "title": "매력적인 제목",
+      "description": "상세한 설명",
+      "targetAudience": "타겟 독자",
+      "keywords": ["키워드1", "키워드2", "키워드3", "키워드4", "키워드5"],
+      "hook": "후킹 포인트",
+      "outline": ["개요1", "개요2", "개요3", "개요4", "개요5"],
+      "trend": "트렌드 연관성"
+    }
+  ],
+  "trendAnalysis": "2024년 트렌드 분석",
+  "marketInsights": "시장 인사이트와 독자 니즈",
+  "recommendations": "콘텐츠 제작 추천 사항"
+}
+
+위 JSON 형식으로만 응답해주세요.`;
+
+  try {
+    const response = await ai.models.generateContent({
+      model: "gemini-2.0-flash-exp",
+      config: {
+        responseMimeType: "application/json",
+        responseSchema: {
+          type: "object",
+          properties: {
+            mainTopic: { type: "string" },
+            contentIdeas: {
+              type: "array",
+              items: {
+                type: "object",
+                properties: {
+                  title: { type: "string" },
+                  description: { type: "string" },
+                  targetAudience: { type: "string" },
+                  keywords: {
+                    type: "array",
+                    items: { type: "string" }
+                  },
+                  hook: { type: "string" },
+                  outline: {
+                    type: "array",
+                    items: { type: "string" }
+                  },
+                  trend: { type: "string" }
+                }
+              }
+            },
+            trendAnalysis: { type: "string" },
+            marketInsights: { type: "string" },
+            recommendations: { type: "string" }
+          }
+        }
+      },
+      contents: prompt,
+    });
+
+    const content = response.text;
+    if (!content) {
+      throw new Error("No content received from Gemini");
+    }
+
+    return JSON.parse(content);
+  } catch (error) {
+    console.error('Gemini content extraction error:', error);
+    throw new Error(`글감 추출 중 오류가 발생했습니다: ${error instanceof Error ? error.message : 'Unknown error'}`);
   }
 }
