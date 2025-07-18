@@ -1,8 +1,14 @@
 import { useState } from "react";
 import { Link, useLocation } from "wouter";
-import { FileText, PenTool, Search, Sparkles, Circle } from "lucide-react";
+import { FileText, PenTool, Search, Sparkles, Building, Circle } from "lucide-react";
 
 const navigationItems = [
+  {
+    id: "business-profile",
+    label: "사업체 프로필",
+    icon: Building,
+    path: "/business-profile",
+  },
   {
     id: "column-generator",
     label: "칼럼 생성기",
@@ -78,7 +84,7 @@ export default function Sidebar() {
         <div className="text-xs text-slate-500 space-y-1">
           <div>버전 1.0.0</div>
           <div className="flex items-center space-x-1">
-            <Circle className="text-emerald-400 w-2 h-2 fill-current" />
+            <div className="w-2 h-2 bg-emerald-400 rounded-full" />
             <span>서비스 정상</span>
           </div>
         </div>

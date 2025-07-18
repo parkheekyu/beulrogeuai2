@@ -3,7 +3,17 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Button } from "@/components/ui/button";
+import { RefreshCw } from "lucide-react";
 import type { BusinessProfile } from "@/lib/types";
+import { useState, useEffect } from "react";
+
+interface SavedProfile extends BusinessProfile {
+  id: string;
+  name: string;
+  createdAt: Date;
+}
 
 interface BusinessProfileFormProps {
   profile: BusinessProfile;
@@ -11,6 +21,34 @@ interface BusinessProfileFormProps {
 }
 
 export default function BusinessProfileForm({ profile, onChange }: BusinessProfileFormProps) {
+  const [savedProfiles, setSavedProfiles] = useState<SavedProfile[]>([]);
+  const [selectedProfileId, setSelectedProfileId] = useState<string>("");
+
+  // 저장된 프로필 로드
+  useEffect(() => {
+    const saved = localStorage.getItem('businessProfiles');
+    if (saved) {
+      try {
+        const profiles = JSON.parse(saved);
+        setSavedProfiles(profiles);
+      } catch (error) {
+        console.error('Failed to load saved profiles:', error);
+      }
+    }
+  }, []);
+
+  // 프로필 선택 시 자동 채우기
+  const loadProfile = (profileId: string) => {
+    const selectedProfile = savedProfiles.find(p => p.id === profileId);
+    if (selectedProfile) {
+      Object.keys(profile).forEach(key => {
+        const typedKey = key as keyof BusinessProfile;
+        onChange(typedKey, selectedProfile[typedKey] || '');
+      });
+      setSelectedProfileId(profileId);
+    }
+  };
+
   return (
     <Card>
       <CardHeader>
@@ -20,6 +58,41 @@ export default function BusinessProfileForm({ profile, onChange }: BusinessProfi
         </CardTitle>
       </CardHeader>
       <CardContent>
+        {/* Profile Selection */}
+        {savedProfiles.length > 0 && (
+          <div className="mb-6 p-4 bg-blue-50 rounded-lg border border-blue-200">
+            <div className="flex items-center justify-between mb-3">
+              <Label className="text-sm font-medium">저장된 프로필 불러오기</Label>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setSelectedProfileId("");
+                  // 현재 선택된 프로필 새로고침
+                  if (selectedProfileId) {
+                    loadProfile(selectedProfileId);
+                  }
+                }}
+              >
+                <RefreshCw className="w-3 h-3 mr-2" />
+                새로고침
+              </Button>
+            </div>
+            <Select value={selectedProfileId} onValueChange={loadProfile}>
+              <SelectTrigger>
+                <SelectValue placeholder="프로필을 선택하세요" />
+              </SelectTrigger>
+              <SelectContent>
+                {savedProfiles.map((savedProfile) => (
+                  <SelectItem key={savedProfile.id} value={savedProfile.id}>
+                    {savedProfile.name} - {savedProfile.businessName}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        )}
+
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
             <Label>글쓴이 이름</Label>
