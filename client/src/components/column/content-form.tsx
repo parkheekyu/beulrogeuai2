@@ -38,7 +38,7 @@ export default function ContentForm({ data, onChange, onLoadSample }: ContentFor
             SEO & 콘텐츠 정보
           </CardTitle>
           <Button variant="ghost" size="sm" onClick={onLoadSample}>
-            <div className="w-4 h-4 mr-1">🧪</div>샘플 데이터 로드
+            <div className="w-4 h-4 mr-1">💡</div>글감 추출기
           </Button>
         </CardHeader>
         <CardContent className="space-y-4">

@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
+import { useLocation } from "wouter";
 
 interface ContentIdea {
   title: string;
@@ -31,6 +32,7 @@ export default function ContentExtractorPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [extractedContent, setExtractedContent] = useState<ExtractedContent | null>(null);
   const { toast } = useToast();
+  const [, setLocation] = useLocation();
 
   const extractContent = async () => {
     if (!query.trim()) {
@@ -76,6 +78,43 @@ export default function ContentExtractorPage() {
       title: "복사됨",
       description: "클립보드에 복사되었습니다",
     });
+  };
+
+  const loadToColumnGenerator = (idea: ContentIdea, mainTopic: string) => {
+    // Store the selected content idea in localStorage
+    const columnData = {
+      mainKeyword: idea.keywords[0] || mainTopic,
+      relatedKeywords: idea.keywords.slice(1).join(', '),
+      topic: mainTopic,
+      title: idea.title,
+      subtitles: idea.outline.slice(0, 3),
+      category: '',
+      targetAudience: idea.targetAudience,
+      problem: `${idea.targetAudience}가 겪고 있는 문제점과 해결이 필요한 이슈들을 분석해보세요.`,
+      solution: idea.hook,
+      actionInduction: '',
+      businessProfile: {
+        writerName: '',
+        businessName: '',
+        position: '',
+        experience: '',
+        achievements: '',
+        specialties: '',
+        differentiators: '',
+        credentials: '',
+        contact: ''
+      }
+    };
+    
+    localStorage.setItem('columnData', JSON.stringify(columnData));
+    
+    toast({
+      title: "칼럼 생성기로 이동",
+      description: "선택한 글감이 칼럼 생성기에 자동으로 입력됩니다",
+    });
+    
+    // Navigate to column generator
+    setLocation('/column-generator');
   };
 
   const downloadContent = () => {
@@ -253,13 +292,23 @@ ${idea.outline.map((point, i) => `${i + 1}. ${point}`).join('\n')}
                         <CardHeader className="pb-3">
                           <CardTitle className="text-base flex items-center justify-between">
                             <span>{idea.title}</span>
-                            <Button 
-                              onClick={() => copyToClipboard(`${idea.title}\n\n${idea.description}\n\n타겟: ${idea.targetAudience}\n키워드: ${idea.keywords.join(', ')}\n\n후킹: ${idea.hook}\n\n개요:\n${idea.outline.map((point, i) => `${i + 1}. ${point}`).join('\n')}`)}
-                              variant="ghost"
-                              size="sm"
-                            >
-                              <Copy className="w-3 h-3" />
-                            </Button>
+                            <div className="flex gap-1">
+                              <Button 
+                                onClick={() => copyToClipboard(`${idea.title}\n\n${idea.description}\n\n타겟: ${idea.targetAudience}\n키워드: ${idea.keywords.join(', ')}\n\n후킹: ${idea.hook}\n\n개요:\n${idea.outline.map((point, i) => `${i + 1}. ${point}`).join('\n')}`)}
+                                variant="ghost"
+                                size="sm"
+                              >
+                                <Copy className="w-3 h-3" />
+                              </Button>
+                              <Button 
+                                onClick={() => loadToColumnGenerator(idea, extractedContent.mainTopic)}
+                                variant="ghost"
+                                size="sm"
+                                className="text-blue-600 hover:text-blue-700"
+                              >
+                                <Eye className="w-3 h-3" />
+                              </Button>
+                            </div>
                           </CardTitle>
                         </CardHeader>
                         <CardContent className="space-y-3">
