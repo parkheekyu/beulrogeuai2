@@ -17,10 +17,10 @@ const upload = multer({
     fileSize: 10 * 1024 * 1024, // 10MB limit
   },
   fileFilter: (req: any, file: any, cb: any) => {
-    if (file.mimetype === 'application/pdf') {
+    if (file.mimetype === 'application/pdf' || file.mimetype.startsWith('image/')) {
       cb(null, true);
     } else {
-      cb(new Error('Only PDF files are allowed'));
+      cb(new Error('Only PDF and image files are allowed'));
     }
   }
 });
@@ -296,18 +296,25 @@ ${validatedData.businessProfile?.differentiators || '차별화된 방법'}으로
     }
   });
 
-  // Ad generation endpoint
-  app.post("/api/ads/generate", async (req, res) => {
+  // Ad generation endpoint with image upload support
+  app.post("/api/ads/generate", upload.single('referenceImage'), async (req, res) => {
     try {
       const adData = req.body;
+      const referenceImageFile = (req as MulterRequest).file;
       
       if (!adData.platform || !adData.format || !adData.businessBrief) {
-        return res.status(400).json({ message: "플랫폼, 형식, 사업 기획을 모두 입력해주세요" });
+        return res.status(400).json({ message: "플랫폼, 형식, 광고 기획을 모두 입력해주세요" });
       }
+
+      // Add reference image to ad data if uploaded
+      const adDataWithImage = {
+        ...adData,
+        referenceImage: referenceImageFile
+      };
 
       // Try AI ad generation, fallback to sample data if fails
       try {
-        const result = await generateAdContent(adData);
+        const result = await generateAdContent(adDataWithImage);
         res.json(result);
       } catch (aiError) {
         console.log('AI ad generation failed, using sample data:', aiError);

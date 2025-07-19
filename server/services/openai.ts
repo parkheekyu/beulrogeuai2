@@ -12,6 +12,7 @@ export interface AdGenerationData {
   targetKeywords?: string;
   tone?: string;
   businessInfo?: any;
+  referenceImage?: any; // Multer file object
 }
 
 export interface AdContentResult {
@@ -29,8 +30,19 @@ export interface AdContentResult {
 
 export async function generateAdContent(adData: AdGenerationData): Promise<AdContentResult> {
   try {
-    // Generate text content first
-    const textPrompt = createAdTextPrompt(adData);
+    // Analyze reference image if provided
+    let referenceAnalysis = "";
+    if (adData.referenceImage) {
+      try {
+        referenceAnalysis = await analyzeReferenceImage(adData.referenceImage);
+      } catch (imageError) {
+        console.log('Reference image analysis failed:', imageError);
+        // Continue without reference analysis
+      }
+    }
+
+    // Generate text content with reference analysis
+    const textPrompt = createAdTextPrompt(adData, referenceAnalysis);
     
     const textResponse = await openai.chat.completions.create({
       model: "gpt-4o",
@@ -53,7 +65,7 @@ export async function generateAdContent(adData: AdGenerationData): Promise<AdCon
     let imageUrl: string | undefined;
     if (adData.format !== "text-only") {
       try {
-        const imagePrompt = createImagePrompt(adData, textContent);
+        const imagePrompt = createImagePrompt(adData, textContent, referenceAnalysis);
         const imageResponse = await openai.images.generate({
           model: "dall-e-3",
           prompt: imagePrompt,
@@ -83,7 +95,40 @@ export async function generateAdContent(adData: AdGenerationData): Promise<AdCon
   }
 }
 
-function createAdTextPrompt(adData: AdGenerationData): string {
+async function analyzeReferenceImage(imageFile: any): Promise<string> {
+  try {
+    const base64Image = imageFile.buffer.toString('base64');
+    
+    const response = await openai.chat.completions.create({
+      model: "gpt-4o",
+      messages: [
+        {
+          role: "user",
+          content: [
+            {
+              type: "text",
+              text: "이 광고 이미지를 분석하여 다음 요소들을 설명해주세요:\n1. 전체적인 디자인 스타일과 색상 톤\n2. 텍스트 레이아웃과 폰트 스타일\n3. 시각적 요소와 구성\n4. 타겟 오디언스에게 전달하려는 메시지\n5. 감정적 어필 방식\n\n새로운 광고를 만들 때 참고할 수 있도록 구체적으로 분석해주세요."
+            },
+            {
+              type: "image_url",
+              image_url: {
+                url: `data:${imageFile.mimetype};base64,${base64Image}`
+              }
+            }
+          ]
+        }
+      ],
+      max_tokens: 500,
+    });
+
+    return response.choices[0].message.content || "";
+  } catch (error) {
+    console.error('Reference image analysis error:', error);
+    throw new Error('레퍼런스 이미지 분석에 실패했습니다');
+  }
+}
+
+function createAdTextPrompt(adData: AdGenerationData, referenceAnalysis?: string): string {
   const platformSpecs = getPlatformSpecs(adData.platform);
   
   return `
@@ -100,6 +145,11 @@ ${adData.businessBrief}
 **플랫폼별 요구사항:**
 ${platformSpecs}
 
+${referenceAnalysis ? `**레퍼런스 광고 분석:**
+${referenceAnalysis}
+
+위 레퍼런스의 효과적인 요소들을 참고하여 새로운 광고를 제작해주세요.` : ''}
+
 다음 JSON 형식으로 응답해주세요:
 {
   "headline": "메인 헤드라인 (${getPlatformLimits(adData.platform).headline}자 이내)",
@@ -114,13 +164,20 @@ ${platformSpecs}
 `;
 }
 
-function createImagePrompt(adData: AdGenerationData, textContent: any): string {
-  return `Create a professional, clean Korean educational advertisement image for ${adData.businessBrief}. 
+function createImagePrompt(adData: AdGenerationData, textContent: any, referenceAnalysis?: string): string {
+  let prompt = `Create a professional, clean Korean educational advertisement image for ${adData.businessBrief}. 
 Style: Modern, trustworthy, educational
 Include: Korean text elements, educational symbols, professional color scheme (blue, white, green tones)
 Avoid: Cluttered design, too much text, unprofessional elements
 Format: Square aspect ratio, suitable for ${adData.platform} platform
 The image should convey expertise and trustworthiness for Korean parents choosing educational services.`;
+
+  if (referenceAnalysis) {
+    prompt += `\n\nReference style analysis: ${referenceAnalysis}
+Please incorporate the effective visual elements and design principles from the reference while maintaining the educational and professional theme.`;
+  }
+
+  return prompt;
 }
 
 function createPreview(adData: AdGenerationData, textContent: any): string {

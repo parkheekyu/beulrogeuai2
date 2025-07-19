@@ -13,7 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Loader2, Sparkles, Copy, Download, Image, FileText, Palette, Target } from "lucide-react";
+import { Loader2, Sparkles, Copy, Download, Image, FileText, Palette, Target, Upload, X } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 
@@ -21,6 +21,7 @@ const adFormSchema = z.object({
   platform: z.string().min(1, "플랫폼을 선택해주세요"),
   format: z.string().min(1, "형식을 선택해주세요"),
   businessBrief: z.string().min(10, "광고 기획을 최소 10자 이상 입력해주세요"),
+  referenceImage: z.any().optional(),
   headline: z.string().optional(),
   ctaText: z.string().optional(),
   targetKeywords: z.string().optional(),
@@ -44,6 +45,8 @@ interface AdResult {
 
 export default function AdCreator() {
   const [adResult, setAdResult] = useState<AdResult | null>(null);
+  const [referenceImage, setReferenceImage] = useState<File | null>(null);
+  const [referenceImagePreview, setReferenceImagePreview] = useState<string | null>(null);
   const { toast } = useToast();
 
   const form = useForm<AdFormData>({
@@ -52,6 +55,7 @@ export default function AdCreator() {
       platform: "",
       format: "",
       businessBrief: "",
+      referenceImage: null,
       headline: "",
       ctaText: "",
       targetKeywords: "",
@@ -66,7 +70,26 @@ export default function AdCreator() {
 
   const generateAdMutation = useMutation({
     mutationFn: async (data: AdFormData) => {
-      const response = await apiRequest("POST", "/api/ads/generate", data);
+      const formData = new FormData();
+      formData.append('platform', data.platform);
+      formData.append('format', data.format);
+      formData.append('businessBrief', data.businessBrief);
+      if (data.headline) formData.append('headline', data.headline);
+      if (data.ctaText) formData.append('ctaText', data.ctaText);
+      if (data.targetKeywords) formData.append('targetKeywords', data.targetKeywords);
+      if (data.tone) formData.append('tone', data.tone);
+      if (referenceImage) formData.append('referenceImage', referenceImage);
+
+      const response = await fetch("/api/ads/generate", {
+        method: "POST",
+        body: formData,
+      });
+
+      if (!response.ok) {
+        const error = await response.text();
+        throw new Error(error);
+      }
+
       return await response.json();
     },
     onSuccess: (data: AdResult) => {
@@ -104,6 +127,52 @@ export default function AdCreator() {
     toast({
       title: "복사 완료",
       description: "클립보드에 복사되었습니다.",
+    });
+  };
+
+  const handleImageUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (file) {
+      if (file.size > 10 * 1024 * 1024) {
+        toast({
+          title: "파일 크기 초과",
+          description: "이미지 파일은 10MB 이하만 업로드 가능합니다.",
+          variant: "destructive",
+        });
+        return;
+      }
+
+      if (!file.type.startsWith('image/')) {
+        toast({
+          title: "잘못된 파일 형식",
+          description: "이미지 파일만 업로드 가능합니다.",
+          variant: "destructive",
+        });
+        return;
+      }
+
+      setReferenceImage(file);
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        setReferenceImagePreview(e.target?.result as string);
+      };
+      reader.readAsDataURL(file);
+      
+      form.setValue("referenceImage", file);
+      toast({
+        title: "이미지 업로드 완료",
+        description: "레퍼런스 이미지가 업로드되었습니다.",
+      });
+    }
+  };
+
+  const removeReferenceImage = () => {
+    setReferenceImage(null);
+    setReferenceImagePreview(null);
+    form.setValue("referenceImage", null);
+    toast({
+      title: "이미지 제거 완료",
+      description: "레퍼런스 이미지가 제거되었습니다.",
     });
   };
 
@@ -252,6 +321,61 @@ export default function AdCreator() {
                                   {...field}
                                   rows={3}
                                 />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+
+                        {/* Reference Image Upload */}
+                        <FormField
+                          control={form.control}
+                          name="referenceImage"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>레퍼런스 광고 (선택사항)</FormLabel>
+                              <FormControl>
+                                <div className="space-y-4">
+                                  {!referenceImagePreview ? (
+                                    <div className="border-2 border-dashed border-slate-300 rounded-lg p-6 text-center hover:border-slate-400 transition-colors">
+                                      <Upload className="mx-auto h-12 w-12 text-slate-400 mb-4" />
+                                      <div className="space-y-2">
+                                        <p className="text-sm text-slate-600">
+                                          참고할 광고 이미지를 업로드해주세요
+                                        </p>
+                                        <p className="text-xs text-slate-500">
+                                          JPG, PNG 파일 (최대 10MB)
+                                        </p>
+                                      </div>
+                                      <input
+                                        type="file"
+                                        accept="image/*"
+                                        onChange={handleImageUpload}
+                                        className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                                      />
+                                    </div>
+                                  ) : (
+                                    <div className="relative">
+                                      <img
+                                        src={referenceImagePreview}
+                                        alt="Reference"
+                                        className="w-full h-48 object-contain bg-slate-50 rounded-lg border"
+                                      />
+                                      <Button
+                                        type="button"
+                                        variant="destructive"
+                                        size="sm"
+                                        className="absolute top-2 right-2"
+                                        onClick={removeReferenceImage}
+                                      >
+                                        <X className="h-4 w-4" />
+                                      </Button>
+                                      <div className="mt-2 p-2 bg-slate-50 rounded text-xs text-slate-600">
+                                        업로드된 파일: {referenceImage?.name}
+                                      </div>
+                                    </div>
+                                  )}
+                                </div>
                               </FormControl>
                               <FormMessage />
                             </FormItem>
