@@ -9,7 +9,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -20,7 +20,7 @@ import { useToast } from "@/hooks/use-toast";
 const adFormSchema = z.object({
   platform: z.string().min(1, "플랫폼을 선택해주세요"),
   format: z.string().min(1, "형식을 선택해주세요"),
-  businessBrief: z.string().min(10, "사업 소개를 최소 10자 이상 입력해주세요"),
+  businessBrief: z.string().min(10, "광고 기획을 최소 10자 이상 입력해주세요"),
   headline: z.string().optional(),
   ctaText: z.string().optional(),
   targetKeywords: z.string().optional(),
@@ -43,7 +43,6 @@ interface AdResult {
 }
 
 export default function AdCreator() {
-  const [activeTab, setActiveTab] = useState("form");
   const [adResult, setAdResult] = useState<AdResult | null>(null);
   const { toast } = useToast();
 
@@ -75,7 +74,6 @@ export default function AdCreator() {
     },
     onSuccess: (data: AdResult) => {
       setAdResult(data);
-      setActiveTab("result");
       toast({
         title: "광고 소재 생성 완료",
         description: "AI가 생성한 광고 소재를 확인해보세요.",
@@ -170,13 +168,7 @@ export default function AdCreator() {
 
           {/* Content */}
           <div className="flex-1 p-6 overflow-auto">
-            <Tabs value={activeTab} onValueChange={setActiveTab} className="h-full">
-              <TabsList className="grid w-full grid-cols-2">
-                <TabsTrigger value="form">광고 생성</TabsTrigger>
-                <TabsTrigger value="result">결과 보기</TabsTrigger>
-              </TabsList>
-
-              <TabsContent value="form" className="mt-4">
+            <div className="space-y-6">
                 <Card>
                   <CardHeader>
                     <CardTitle className="flex items-center">
@@ -245,7 +237,7 @@ export default function AdCreator() {
                           render={({ field }) => (
                             <FormItem>
                               <FormLabel className="flex items-center justify-between">
-                                사업 소개
+                                광고 기획
                                 {businessProfile && (
                                   <Button
                                     type="button"
@@ -259,7 +251,7 @@ export default function AdCreator() {
                               </FormLabel>
                               <FormControl>
                                 <Textarea
-                                  placeholder="사업체와 서비스에 대해 간단히 소개해주세요"
+                                  placeholder="어떤 광고를 만들지 기획 내용을 입력해주세요"
                                   {...field}
                                   rows={3}
                                 />
@@ -360,9 +352,6 @@ export default function AdCreator() {
                     </Form>
                   </CardContent>
                 </Card>
-              </TabsContent>
-
-              <TabsContent value="result" className="mt-4">
                 {adResult ? (
                   <div className="space-y-6">
                     {/* Preview Card */}
@@ -491,24 +480,8 @@ export default function AdCreator() {
                       )}
                     </div>
                   </div>
-                ) : (
-                  <Card>
-                    <CardContent className="text-center py-12">
-                      <Palette className="mx-auto h-12 w-12 text-slate-400 mb-4" />
-                      <h3 className="text-lg font-medium text-slate-600 mb-2">
-                        아직 생성된 광고 소재가 없습니다
-                      </h3>
-                      <p className="text-slate-500 mb-4">
-                        광고 생성 탭에서 광고 소재를 먼저 생성해주세요
-                      </p>
-                      <Button onClick={() => setActiveTab("form")} variant="outline">
-                        광고 생성하기
-                      </Button>
-                    </CardContent>
-                  </Card>
-                )}
-              </TabsContent>
-            </Tabs>
+                ) : null}
+            </div>
           </div>
         </div>
       </div>
