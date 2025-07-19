@@ -1,0 +1,252 @@
+import { useState } from "react";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Loader2, Search, TrendingUp, FileText, BarChart3 } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
+import { Badge } from "@/components/ui/badge";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Progress } from "@/components/ui/progress";
+
+interface WordFrequency {
+  word: string;
+  count: number;
+}
+
+interface AnalysisResult {
+  keyword: string;
+  blogs_found: number;
+  blogs_extracted: number;
+  word_frequency: [string, number][];
+  total_words: number;
+  error?: string;
+}
+
+export default function KeywordAnalyzer() {
+  const [keyword, setKeyword] = useState("");
+  const [analysisResult, setAnalysisResult] = useState<AnalysisResult | null>(null);
+  const { toast } = useToast();
+
+  const analyzeKeywordMutation = useMutation({
+    mutationFn: async (searchKeyword: string) => {
+      const response = await fetch("/api/analyze-keyword", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ keyword: searchKeyword }),
+      });
+
+      if (!response.ok) {
+        const error = await response.text();
+        throw new Error(error);
+      }
+
+      return await response.json();
+    },
+    onSuccess: (data: AnalysisResult) => {
+      setAnalysisResult(data);
+      if (data.error) {
+        toast({
+          title: "분석 중 오류 발생",
+          description: data.error,
+          variant: "destructive",
+        });
+      } else {
+        toast({
+          title: "키워드 분석 완료",
+          description: `${data.blogs_extracted}개 블로그에서 ${data.total_words}개 단어를 분석했습니다.`,
+        });
+      }
+    },
+    onError: (error) => {
+      toast({
+        title: "분석 실패",
+        description: error instanceof Error ? error.message : "키워드 분석에 실패했습니다",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleAnalyze = () => {
+    if (!keyword.trim()) {
+      toast({
+        title: "키워드를 입력해주세요",
+        description: "분석할 키워드를 입력하세요.",
+        variant: "destructive",
+      });
+      return;
+    }
+    analyzeKeywordMutation.mutate(keyword.trim());
+  };
+
+  const getFrequencyColor = (index: number) => {
+    if (index < 5) return "bg-red-500";
+    if (index < 10) return "bg-orange-500";
+    if (index < 20) return "bg-yellow-500";
+    return "bg-gray-500";
+  };
+
+  return (
+    <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
+      <div className="container mx-auto p-6 space-y-8">
+        <div className="text-center space-y-2">
+          <h1 className="text-3xl font-bold text-gray-900 dark:text-white">
+            키워드 분석기
+          </h1>
+          <p className="text-gray-600 dark:text-gray-300">
+            네이버 블로그 상위 노출 글을 분석하여 핵심 키워드를 추출합니다
+          </p>
+        </div>
+
+        {/* 검색 입력 */}
+        <Card className="max-w-2xl mx-auto">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Search className="h-5 w-5" />
+              키워드 입력
+            </CardTitle>
+            <CardDescription>
+              분석하고 싶은 키워드를 입력하세요. 네이버 블로그 상위 3개 글을 분석합니다.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="keyword">검색 키워드</Label>
+              <Input
+                id="keyword"
+                value={keyword}
+                onChange={(e) => setKeyword(e.target.value)}
+                placeholder="예: 영어학원, 수학 과외, 코딩 교육"
+                onKeyPress={(e) => e.key === 'Enter' && handleAnalyze()}
+              />
+            </div>
+            <Button 
+              onClick={handleAnalyze}
+              disabled={analyzeKeywordMutation.isPending}
+              className="w-full"
+            >
+              {analyzeKeywordMutation.isPending ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  분석 중...
+                </>
+              ) : (
+                <>
+                  <TrendingUp className="mr-2 h-4 w-4" />
+                  키워드 분석 시작
+                </>
+              )}
+            </Button>
+          </CardContent>
+        </Card>
+
+        {/* 분석 결과 */}
+        {analysisResult && (
+          <div className="max-w-6xl mx-auto space-y-6">
+            {/* 분석 요약 */}
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <BarChart3 className="h-5 w-5" />
+                  분석 결과 요약
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                  <div className="text-center">
+                    <div className="text-2xl font-bold text-blue-600">
+                      {analysisResult.keyword}
+                    </div>
+                    <div className="text-sm text-gray-600">검색 키워드</div>
+                  </div>
+                  <div className="text-center">
+                    <div className="text-2xl font-bold text-green-600">
+                      {analysisResult.blogs_found}
+                    </div>
+                    <div className="text-sm text-gray-600">발견된 블로그</div>
+                  </div>
+                  <div className="text-center">
+                    <div className="text-2xl font-bold text-purple-600">
+                      {analysisResult.blogs_extracted}
+                    </div>
+                    <div className="text-sm text-gray-600">분석된 블로그</div>
+                  </div>
+                  <div className="text-center">
+                    <div className="text-2xl font-bold text-orange-600">
+                      {analysisResult.total_words || 0}
+                    </div>
+                    <div className="text-sm text-gray-600">총 단어 수</div>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* 단어 빈도 분석 */}
+            {analysisResult.word_frequency && analysisResult.word_frequency.length > 0 && (
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <FileText className="h-5 w-5" />
+                    단어 빈도 분석 결과
+                  </CardTitle>
+                  <CardDescription>
+                    상위 노출 블로그에서 가장 많이 사용된 단어들입니다 (띄어쓰기 단위)
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <ScrollArea className="h-96">
+                    <div className="space-y-2">
+                      {analysisResult.word_frequency.map(([word, count], index) => (
+                        <div
+                          key={word}
+                          className="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-800 rounded-lg"
+                        >
+                          <div className="flex items-center gap-3">
+                            <Badge variant="outline" className="min-w-8 justify-center">
+                              {index + 1}
+                            </Badge>
+                            <span className="font-medium">{word}</span>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <span className="text-sm text-gray-600 dark:text-gray-300">
+                              {count}회
+                            </span>
+                            <div 
+                              className={`h-2 rounded-full ${getFrequencyColor(index)}`}
+                              style={{ 
+                                width: `${Math.max(20, (count / Math.max(...analysisResult.word_frequency.map(([, c]) => c))) * 100)}px` 
+                              }}
+                            />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </ScrollArea>
+                </CardContent>
+              </Card>
+            )}
+
+            {/* 오류 메시지 */}
+            {analysisResult.error && (
+              <Card className="border-red-200 bg-red-50 dark:border-red-800 dark:bg-red-900/10">
+                <CardHeader>
+                  <CardTitle className="text-red-600 dark:text-red-400">
+                    분석 중 오류 발생
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <p className="text-red-600 dark:text-red-400">
+                    {analysisResult.error}
+                  </p>
+                </CardContent>
+              </Card>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

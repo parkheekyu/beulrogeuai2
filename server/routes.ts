@@ -342,6 +342,72 @@ ${validatedData.businessProfile?.differentiators || '차별화된 방법'}으로
     }
   });
 
+  // Keyword analysis endpoint
+  app.post("/api/analyze-keyword", async (req, res) => {
+    try {
+      const { keyword } = req.body;
+      
+      if (!keyword) {
+        return res.status(400).json({ message: "키워드를 입력해주세요" });
+      }
+
+      console.log(`키워드 분석 시작: ${keyword}`);
+
+      // Python 스크립트 실행
+      const { spawn } = await import('child_process');
+      const pythonProcess = spawn('python3', ['server/scripts/naver_analyzer.py', keyword]);
+
+      let output = '';
+      let errorOutput = '';
+
+      pythonProcess.stdout.on('data', (data) => {
+        output += data.toString();
+      });
+
+      pythonProcess.stderr.on('data', (data) => {
+        errorOutput += data.toString();
+        console.log(`Python stderr: ${data}`);
+      });
+
+      pythonProcess.on('close', (code) => {
+        console.log(`Python process exited with code ${code}`);
+        
+        if (code === 0) {
+          try {
+            const result = JSON.parse(output);
+            res.json(result);
+          } catch (parseError) {
+            console.error('JSON 파싱 오류:', parseError);
+            res.status(500).json({ 
+              message: "결과 파싱 중 오류가 발생했습니다",
+              error: parseError.message 
+            });
+          }
+        } else {
+          console.error('Python 스크립트 실행 오류:', errorOutput);
+          res.status(500).json({ 
+            message: "키워드 분석 중 오류가 발생했습니다",
+            error: errorOutput 
+          });
+        }
+      });
+
+      pythonProcess.on('error', (error) => {
+        console.error('Python 프로세스 오류:', error);
+        res.status(500).json({ 
+          message: "Python 스크립트 실행에 실패했습니다",
+          error: error.message 
+        });
+      });
+
+    } catch (error) {
+      console.error('키워드 분석 오류:', error);
+      res.status(500).json({ 
+        message: error instanceof Error ? error.message : "키워드 분석 중 오류가 발생했습니다" 
+      });
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }

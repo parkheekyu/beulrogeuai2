@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useLocation } from "wouter";
-import { FileText, PenTool, Search, Sparkles, Building, Circle, Palette } from "lucide-react";
+import { FileText, PenTool, Search, Sparkles, Building, Circle, Palette, BarChart3 } from "lucide-react";
 
 const navigationItems = [
   {
@@ -32,6 +32,12 @@ const navigationItems = [
     label: "광고 소재 생성기",
     icon: Palette,
     path: "/ad-creator",
+  },
+  {
+    id: "keyword-analyzer",
+    label: "키워드 분석기",
+    icon: BarChart3,
+    path: "/keyword-analyzer",
   },
 ];
 
