@@ -70,6 +70,8 @@ export default function AdCreator() {
 
   const generateAdMutation = useMutation({
     mutationFn: async (data: AdFormData) => {
+      console.log('Starting ad generation...', data);
+      
       const formData = new FormData();
       formData.append('platform', data.platform);
       formData.append('format', data.format);
@@ -80,19 +82,27 @@ export default function AdCreator() {
       if (data.tone) formData.append('tone', data.tone);
       if (referenceImage) formData.append('referenceImage', referenceImage);
 
+      console.log('FormData prepared, sending request...');
+
       const response = await fetch("/api/ads/generate", {
         method: "POST",
         body: formData,
       });
 
+      console.log('Response received:', response.status);
+
       if (!response.ok) {
         const error = await response.text();
+        console.error('API Error:', error);
         throw new Error(error);
       }
 
-      return await response.json();
+      const result = await response.json();
+      console.log('Ad generation successful:', result);
+      return result;
     },
     onSuccess: (data: AdResult) => {
+      console.log('Mutation success, setting result:', data);
       setAdResult(data);
       toast({
         title: "광고 소재 생성 완료",
@@ -100,6 +110,7 @@ export default function AdCreator() {
       });
     },
     onError: (error) => {
+      console.error('Mutation error:', error);
       toast({
         title: "생성 실패",
         description: error instanceof Error ? error.message : "광고 소재 생성에 실패했습니다",
@@ -337,7 +348,7 @@ export default function AdCreator() {
                               <FormControl>
                                 <div className="space-y-4">
                                   {!referenceImagePreview ? (
-                                    <div className="border-2 border-dashed border-slate-300 rounded-lg p-6 text-center hover:border-slate-400 transition-colors">
+                                    <div className="relative border-2 border-dashed border-slate-300 rounded-lg p-6 text-center hover:border-slate-400 transition-colors cursor-pointer">
                                       <Upload className="mx-auto h-12 w-12 text-slate-400 mb-4" />
                                       <div className="space-y-2">
                                         <p className="text-sm text-slate-600">
