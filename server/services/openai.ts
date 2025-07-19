@@ -32,13 +32,19 @@ export async function generateAdContent(adData: AdGenerationData): Promise<AdCon
   try {
     // Analyze reference image if provided
     let referenceAnalysis = "";
-    if (adData.referenceImage) {
+    console.log('Checking reference image:', !!adData.referenceImage);
+    
+    if (adData.referenceImage && adData.referenceImage.buffer) {
+      console.log('Reference image found, analyzing...');
       try {
         referenceAnalysis = await analyzeReferenceImage(adData.referenceImage);
+        console.log('Reference analysis result:', referenceAnalysis.substring(0, 200) + '...');
       } catch (imageError) {
         console.log('Reference image analysis failed:', imageError);
         // Continue without reference analysis
       }
+    } else {
+      console.log('No reference image provided or invalid format');
     }
 
     // Generate text content with reference analysis

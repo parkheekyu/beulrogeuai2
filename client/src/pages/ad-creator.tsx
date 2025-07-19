@@ -71,6 +71,7 @@ export default function AdCreator() {
   const generateAdMutation = useMutation({
     mutationFn: async (data: AdFormData) => {
       console.log('Starting ad generation...', data);
+      console.log('Reference image state:', referenceImage);
       
       const formData = new FormData();
       formData.append('platform', data.platform);
@@ -80,7 +81,10 @@ export default function AdCreator() {
       if (data.ctaText) formData.append('ctaText', data.ctaText);
       if (data.targetKeywords) formData.append('targetKeywords', data.targetKeywords);
       if (data.tone) formData.append('tone', data.tone);
-      if (referenceImage) formData.append('referenceImage', referenceImage);
+      if (referenceImage) {
+        console.log('Appending reference image to FormData:', referenceImage.name, referenceImage.size);
+        formData.append('referenceImage', referenceImage);
+      }
 
       console.log('FormData prepared, sending request...');
 
