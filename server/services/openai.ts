@@ -1,208 +1,201 @@
 import OpenAI from "openai";
 
 // the newest OpenAI model is "gpt-4o" which was released May 13, 2024. do not change this unless explicitly requested by the user
-const openai = new OpenAI({ 
-  apiKey: process.env.OPENAI_API_KEY || process.env.OPENAI_API_KEY_ENV_VAR || "default_key" 
-});
+const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
 
-interface AutoFillRequest {
-  keyword: string;
+export interface AdGenerationData {
+  platform: string;
+  format: string;
+  businessBrief: string;
+  headline?: string;
+  ctaText?: string;
+  targetKeywords?: string;
+  tone?: string;
+  businessInfo?: any;
 }
 
-interface AutoFillResponse {
-  mainKeyword: string;
-  relatedKeywords: string;
-  topic: string;
-  title: string;
-  subtitles: string[];
-  category: string;
-  targetAudience: string;
-  problem: string;
-  solution: string;
-  actionInduction: string;
-  businessProfile: {
-    writerName: string;
-    businessName: string;
-    position: string;
-    experience: string;
-    achievements: string;
-    specialties: string;
-    differentiators: string;
-    credentials: string;
-    contact: string;
+export interface AdContentResult {
+  textContent: {
+    headline: string;
+    title?: string;
+    bodyText: string;
+    description?: string;
+    ctaText: string;
+    hashtags: string[];
   };
+  preview: string;
+  imageUrl?: string;
 }
 
-export async function generateAutoFillData(request: AutoFillRequest): Promise<AutoFillResponse> {
-  const { keyword } = request;
-  
-  const prompt = `"${keyword}"라는 키워드를 기반으로 칼럼 작성 정보를 JSON 형식으로 생성해주세요.
-
-응답 형식:
-{
-  "mainKeyword": "${keyword}",
-  "relatedKeywords": "관련키워드1, 관련키워드2, 관련키워드3, 관련키워드4, 관련키워드5",
-  "topic": "주제 설명",
-  "title": "${keyword} 관련 매력적인 제목",
-  "subtitles": ["방법1", "방법2", "방법3"],
-  "category": "speech",
-  "targetAudience": "${keyword}에 관심있는 사람들",
-  "problem": "${keyword} 관련 주요 문제점",
-  "solution": "${keyword} 해결 방법",
-  "actionInduction": "전문가 상담 받기",
-  "businessProfile": {
-    "writerName": "김전문",
-    "businessName": "${keyword} 전문 센터",
-    "position": "대표 전문가",
-    "experience": "10년 경력의 ${keyword} 전문가",
-    "achievements": "1000명 이상 성공 사례",
-    "specialties": "${keyword} 관련 전문 분야",
-    "differentiators": "차별화된 접근 방법",
-    "credentials": "관련 자격증",
-    "contact": "1588-0000"
-  }
-}
-
-위 형식으로만 응답하고 다른 텍스트는 포함하지 마세요.`;
-
+export async function generateAdContent(adData: AdGenerationData): Promise<AdContentResult> {
   try {
-    const response = await openai.chat.completions.create({
+    // Generate text content first
+    const textPrompt = createAdTextPrompt(adData);
+    
+    const textResponse = await openai.chat.completions.create({
       model: "gpt-4o",
-      messages: [{ role: "user", content: prompt }],
+      messages: [
+        {
+          role: "system",
+          content: "당신은 한국 학원업계 전문 마케팅 카피라이터입니다. 각 플랫폼에 최적화된 매력적인 광고 카피를 작성합니다. JSON 형식으로만 응답해주세요."
+        },
+        {
+          role: "user", 
+          content: textPrompt
+        }
+      ],
       response_format: { type: "json_object" },
     });
 
-    const content = response.choices[0].message.content;
-    if (!content) {
-      throw new Error("No content received from OpenAI");
+    const textContent = JSON.parse(textResponse.choices[0].message.content || "{}");
+
+    // Generate image if needed
+    let imageUrl: string | undefined;
+    if (adData.format !== "text-only") {
+      try {
+        const imagePrompt = createImagePrompt(adData, textContent);
+        const imageResponse = await openai.images.generate({
+          model: "dall-e-3",
+          prompt: imagePrompt,
+          n: 1,
+          size: "1024x1024",
+          quality: "standard",
+        });
+        imageUrl = imageResponse.data[0].url;
+      } catch (imageError) {
+        console.log('Image generation failed:', imageError);
+        // Continue without image
+      }
     }
 
-    return JSON.parse(content);
+    // Create preview
+    const preview = createPreview(adData, textContent);
+
+    return {
+      textContent,
+      preview,
+      imageUrl
+    };
+
   } catch (error) {
-    console.error('OpenAI auto-fill error:', error);
-    throw new Error(`AI 자동 추천 중 오류가 발생했습니다: ${error instanceof Error ? error.message : 'Unknown error'}`);
+    console.error('OpenAI ad generation error:', error);
+    throw new Error('광고 콘텐츠 생성에 실패했습니다');
   }
 }
 
-interface ColumnGenerationRequest {
-  mainKeyword: string;
-  relatedKeywords: string;
-  topic: string;
-  title: string;
-  subtitles: string[];
-  category: string;
-  targetAudience: string;
-  problem: string;
-  solution: string;
-  actionInduction: string;
-  businessProfile: {
-    writerName: string;
-    businessName: string;
-    position: string;
-    experience: string;
-    achievements: string;
-    specialties: string;
-    differentiators: string;
-    credentials: string;
-    contact: string;
-  };
-  pdfContent?: string;
+function createAdTextPrompt(adData: AdGenerationData): string {
+  const platformSpecs = getPlatformSpecs(adData.platform);
+  
+  return `
+다음 조건에 맞는 ${adData.platform} 광고 콘텐츠를 JSON 형식으로 생성해주세요:
+
+**사업 정보:**
+${adData.businessBrief}
+
+**플랫폼:** ${adData.platform}
+**형식:** ${adData.format}
+**타겟 키워드:** ${adData.targetKeywords || '없음'}
+**톤앤매너:** ${adData.tone || '전문적이고 신뢰감 있는'}
+
+**플랫폼별 요구사항:**
+${platformSpecs}
+
+다음 JSON 형식으로 응답해주세요:
+{
+  "headline": "메인 헤드라인 (${getPlatformLimits(adData.platform).headline}자 이내)",
+  "title": "제목 (${getPlatformLimits(adData.platform).title}자 이내)",
+  "bodyText": "본문 내용 (${getPlatformLimits(adData.platform).body}자 이내)",
+  "description": "상세 설명 (${getPlatformLimits(adData.platform).description}자 이내)",
+  "ctaText": "${adData.ctaText || 'CTA 텍스트'}",
+  "hashtags": ["관련", "해시태그", "5개"]
 }
 
-export async function generateColumn(request: ColumnGenerationRequest): Promise<string> {
-  const {
-    mainKeyword,
-    relatedKeywords,
-    topic,
-    title,
-    subtitles,
-    category,
-    targetAudience,
-    problem,
-    solution,
-    actionInduction,
-    businessProfile,
-    pdfContent
-  } = request;
+학원업계의 특성을 고려하여 학부모의 관심을 끌고 신뢰감을 주는 내용으로 작성해주세요.
+`;
+}
 
-  const relatedKeywordsList = relatedKeywords.split(',').map(k => k.trim()).filter(k => k);
+function createImagePrompt(adData: AdGenerationData, textContent: any): string {
+  return `Create a professional, clean Korean educational advertisement image for ${adData.businessBrief}. 
+Style: Modern, trustworthy, educational
+Include: Korean text elements, educational symbols, professional color scheme (blue, white, green tones)
+Avoid: Cluttered design, too much text, unprofessional elements
+Format: Square aspect ratio, suitable for ${adData.platform} platform
+The image should convey expertise and trustworthiness for Korean parents choosing educational services.`;
+}
+
+function createPreview(adData: AdGenerationData, textContent: any): string {
+  const platform = adData.platform.toUpperCase();
+  let preview = `[${platform} - ${adData.format}]\n\n`;
   
-  const prompt = `다음 조건에 맞는 전문적인 칼럼을 작성해주세요.
+  if (textContent.headline) {
+    preview += `📢 ${textContent.headline}\n\n`;
+  }
+  
+  if (textContent.title && textContent.title !== textContent.headline) {
+    preview += `📌 ${textContent.title}\n\n`;
+  }
+  
+  preview += `${textContent.bodyText}\n\n`;
+  
+  if (textContent.description) {
+    preview += `${textContent.description}\n\n`;
+  }
+  
+  preview += `👉 ${textContent.ctaText}\n\n`;
+  
+  if (textContent.hashtags && textContent.hashtags.length > 0) {
+    preview += `${textContent.hashtags.join(' ')}`;
+  }
+  
+  return preview;
+}
 
-**글쓴이 정보:**
-- 이름: ${businessProfile.writerName}
-- 소속: ${businessProfile.businessName}
-- 직책: ${businessProfile.position}
-- 경력: ${businessProfile.experience}
-- 주요 성과: ${businessProfile.achievements}
-- 전문 분야: ${businessProfile.specialties}
-- 차별점: ${businessProfile.differentiators}
-- 자격증/인증: ${businessProfile.credentials}
-- 연락처: ${businessProfile.contact}
+function getPlatformSpecs(platform: string): string {
+  switch (platform.toLowerCase()) {
+    case 'meta':
+      return `
+- 헤드라인: 눈에 띄는 짧은 문구
+- 본문: 감정적 어필과 구체적 혜택 강조
+- CTA: 명확한 행동 유도
+- 이미지: 1:1 또는 9:16 비율`;
+    
+    case 'google':
+      return `
+- 제목: 검색 키워드 포함
+- 설명: 구체적 정보와 차별화 포인트
+- 확장: 추가 정보 제공
+- 키워드 최적화 필수`;
+      
+    case 'kakao':
+      return `
+- 친근하고 접근하기 쉬운 톤
+- 지역 기반 정보 포함
+- 카카오톡 특성에 맞는 간결한 메시지
+- 이모지 활용 가능`;
+      
+    case 'flyer':
+      return `
+- 시각적 임팩트 중시
+- 핵심 정보 강조
+- 연락처 정보 필수
+- 오프라인 특성 고려`;
+      
+    default:
+      return '플랫폼 특성에 맞는 최적화된 콘텐츠';
+  }
+}
 
-**기본 정보:**
-- 목표 키워드: ${mainKeyword} (제목에 1회, 본문에 5회 총 6회 사용)
-- 연관 키워드: ${relatedKeywordsList.join(', ')} (본문 전체에 자연스럽게 분산 배치)
-- 주제: ${topic}
-- 제목: ${title}
-- 카테고리: ${category}
-
-**타겟 및 문제:**
-- 타겟 독자: ${targetAudience}
-- 핵심 문제: ${problem}
-- 해결 방향: ${solution}
-- 액션 유도: ${actionInduction}
-
-**구조 요구사항:**
-소제목 1: ${subtitles[0]}
-소제목 2: ${subtitles[1]}
-소제목 3: ${subtitles[2]}
-
-**작성 가이드라인:**
-1. 2000-3000자 분량으로 작성
-2. 중학생도 이해할 수 있는 쉬운 언어 사용
-3. 구체적인 사례와 비유 활용
-4. 목표 키워드 "${mainKeyword}"를 제목에 1회, 본문에 5회 자연스럽게 배치
-5. 연관 키워드들을 본문 전체에 고르게 분산 배치
-6. 글쓴이 정보를 활용하여 가치입증 부분을 개인화하여 작성
-
-**칼럼 구조:**
-① 도입부:
-- 가치입증: 글쓴이의 이름, 소속, 경력, 성과를 자연스럽게 활용하여 전문성 강조
-- 마인드 리딩: 독자의 현재 상황 공감
-- 공감: 개인적 경험 공유 (글쓴이의 전문성과 연결)
-- 문제해결: 해결책 제시 예고
-- 보상: 읽을 때의 혜택
-
-② 본론부 (각 소제목별):
-- 주장: 핵심 메시지
-- 근거: 이론적 배경 (글쓴이의 전문성 활용)
-- 사례/스토리/예시: 구체적 방법
-- 결론: 요약 및 강조
-
-③ 결론부:
-- 암시: 깨달음 유도
-- 독려: 행동 촉구 (연락처 정보 자연스럽게 포함)
-- 기대: 추가 콘텐츠 안내
-
-${pdfContent ? `**참고자료:**\n${pdfContent}` : ''}
-
-위 조건을 모두 만족하는 완성된 칼럼을 작성해주세요. 글쓴이의 개인적인 브랜딩과 전문성이 자연스럽게 드러나도록 하고, 독자가 끝까지 읽고 싶어하는 매력적인 내용으로 구성해주세요.`;
-
-  try {
-    const response = await openai.chat.completions.create({
-      model: "gpt-4o",
-      messages: [{ role: "user", content: prompt }],
-    });
-
-    const content = response.choices[0].message.content;
-    if (!content) {
-      throw new Error("No content received from OpenAI");
-    }
-
-    return content;
-  } catch (error) {
-    console.error('OpenAI column generation error:', error);
-    throw new Error(`칼럼 생성 중 오류가 발생했습니다: ${error instanceof Error ? error.message : 'Unknown error'}`);
+function getPlatformLimits(platform: string) {
+  switch (platform.toLowerCase()) {
+    case 'meta':
+      return { headline: 25, title: 40, body: 125, description: 30 };
+    case 'google':
+      return { headline: 30, title: 30, body: 80, description: 90 };
+    case 'kakao':
+      return { headline: 20, title: 25, body: 400, description: 50 };
+    case 'flyer':
+      return { headline: 15, title: 20, body: 200, description: 100 };
+    default:
+      return { headline: 30, title: 40, body: 150, description: 80 };
   }
 }

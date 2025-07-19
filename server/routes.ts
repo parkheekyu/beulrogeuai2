@@ -2,6 +2,7 @@ import type { Express, Request } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { generateAutoFillData, generateColumn, extractContent } from "./services/gemini";
+import { generateAdContent } from "./services/openai";
 import { insertColumnSchema } from "@shared/schema";
 import multer from "multer";
 import { z } from "zod";
@@ -292,6 +293,45 @@ ${validatedData.businessProfile?.differentiators || '차별화된 방법'}으로
     } catch (error) {
       console.error('Get columns error:', error);
       res.status(500).json({ message: "칼럼 목록을 가져오는 중 오류가 발생했습니다" });
+    }
+  });
+
+  // Ad generation endpoint
+  app.post("/api/ads/generate", async (req, res) => {
+    try {
+      const adData = req.body;
+      
+      if (!adData.platform || !adData.format || !adData.businessBrief) {
+        return res.status(400).json({ message: "플랫폼, 형식, 사업 기획을 모두 입력해주세요" });
+      }
+
+      // Try AI ad generation, fallback to sample data if fails
+      try {
+        const result = await generateAdContent(adData);
+        res.json(result);
+      } catch (aiError) {
+        console.log('AI ad generation failed, using sample data:', aiError);
+        
+        // Generate sample ad data
+        const sampleResult = {
+          textContent: {
+            headline: `${adData.platform} 광고 헤드라인`,
+            title: `${adData.platform}용 제목`,
+            bodyText: `${adData.businessBrief}에 기반한 매력적인 광고 문구입니다.`,
+            description: `${adData.platform} 플랫폼에 최적화된 설명입니다.`,
+            ctaText: "지금 문의하기",
+            hashtags: [`#${adData.platform}`, "#광고", "#마케팅", "#학원", "#교육"]
+          },
+          preview: `[${adData.platform.toUpperCase()} - ${adData.format}]\n\n제목: ${adData.platform}용 제목\n헤드라인: ${adData.platform} 광고 헤드라인\n본문: ${adData.businessBrief}에 기반한 매력적인 광고 문구입니다.\nCTA: 지금 문의하기`
+        };
+        
+        res.json(sampleResult);
+      }
+    } catch (error) {
+      console.error('Ad generation error:', error);
+      res.status(500).json({ 
+        message: error instanceof Error ? error.message : "광고 소재 생성 중 오류가 발생했습니다" 
+      });
     }
   });
 

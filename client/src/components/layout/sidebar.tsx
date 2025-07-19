@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useLocation } from "wouter";
-import { FileText, PenTool, Search, Sparkles, Building, Circle } from "lucide-react";
+import { FileText, PenTool, Search, Sparkles, Building, Circle, Palette } from "lucide-react";
 
 const navigationItems = [
   {
@@ -26,6 +26,12 @@ const navigationItems = [
     label: "SEO 최적화", 
     icon: Search,
     path: "/seo-optimizer",
+  },
+  {
+    id: "ad-creator",
+    label: "광고 소재 생성기",
+    icon: Palette,
+    path: "/ad-creator",
   },
 ];
 
