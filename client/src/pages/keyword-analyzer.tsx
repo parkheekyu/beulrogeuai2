@@ -190,10 +190,10 @@ export default function KeywordAnalyzer() {
                 <CardHeader>
                   <CardTitle className="flex items-center gap-2">
                     <FileText className="h-5 w-5" />
-                    단어 빈도 분석 결과
+                    키워드 빈도 분석 ({analysisResult.word_frequency.length}개 단어)
                   </CardTitle>
                   <CardDescription>
-                    상위 노출 블로그에서 가장 많이 사용된 단어들입니다 (띄어쓰기 단위)
+                    네이버 블로그 상위 3개 글에서 추출한 단어들을 빈도수 순으로 정렬했습니다
                   </CardDescription>
                 </CardHeader>
                 <CardContent>
@@ -202,24 +202,28 @@ export default function KeywordAnalyzer() {
                       {analysisResult.word_frequency.map(([word, count], index) => (
                         <div
                           key={word}
-                          className="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-800 rounded-lg"
+                          className="flex items-center justify-between p-4 bg-gradient-to-r from-white to-gray-50 dark:from-gray-800 dark:to-gray-700 rounded-lg border hover:shadow-sm transition-all"
                         >
-                          <div className="flex items-center gap-3">
-                            <Badge variant="outline" className="min-w-8 justify-center">
+                          <div className="flex items-center gap-4">
+                            <div className="flex items-center justify-center w-8 h-8 rounded-full bg-blue-100 dark:bg-blue-900 text-blue-600 dark:text-blue-400 font-bold text-sm">
                               {index + 1}
-                            </Badge>
-                            <span className="font-medium">{word}</span>
-                          </div>
-                          <div className="flex items-center gap-2">
-                            <span className="text-sm text-gray-600 dark:text-gray-300">
-                              {count}회
+                            </div>
+                            <span className="text-lg font-semibold text-gray-900 dark:text-white">
+                              {word}
                             </span>
-                            <div 
-                              className={`h-2 rounded-full ${getFrequencyColor(index)}`}
-                              style={{ 
-                                width: `${Math.max(20, (count / Math.max(...analysisResult.word_frequency.map(([, c]) => c))) * 100)}px` 
-                              }}
-                            />
+                          </div>
+                          <div className="flex items-center gap-4">
+                            <div className="w-24 bg-gray-200 dark:bg-gray-600 rounded-full h-2.5">
+                              <div
+                                className={`h-2.5 rounded-full ${getFrequencyColor(index)}`}
+                                style={{
+                                  width: `${Math.min(100, (count / Math.max(...analysisResult.word_frequency.map(([,c]) => c))) * 100)}%`
+                                }}
+                              />
+                            </div>
+                            <Badge variant="outline" className="bg-white dark:bg-gray-800 px-3 py-1 font-bold min-w-16 justify-center">
+                              {count}회
+                            </Badge>
                           </div>
                         </div>
                       ))}
