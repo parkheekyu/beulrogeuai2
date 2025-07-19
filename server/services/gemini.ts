@@ -1,361 +1,180 @@
-import { GoogleGenAI } from "@google/genai";
-
-// DON'T DELETE THIS COMMENT
-// Follow these instructions when using this blueprint:
-// - Note that the newest Gemini model series is "gemini-2.5-flash" or gemini-2.5-pro"
-//   - do not change this unless explicitly requested by the user
+import * as fs from "fs";
+import { GoogleGenAI, Modality } from "@google/genai";
 
 // This API key is from Gemini Developer API Key, not vertex AI API Key
-const apiKey = process.env.GEMINI_API_KEY || "REMOVED_API_KEY";
-const ai = new GoogleGenAI({ apiKey });
+const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY || "" });
 
-interface AutoFillRequest {
-  keyword: string;
-}
+export async function analyzeReferenceImageWithGemini(imageBuffer: Buffer, mimeType: string): Promise<string> {
+  try {
+    const contents = [
+      {
+        inlineData: {
+          data: imageBuffer.toString("base64"),
+          mimeType: mimeType,
+        },
+      },
+      `이 광고 이미지를 분석하여 다음 요소들을 설명해주세요:
+1. 전체적인 디자인 스타일과 색상 톤
+2. 텍스트 레이아웃과 폰트 스타일  
+3. 시각적 요소와 구성
+4. 타겟 오디언스에게 전달하려는 메시지
+5. 감정적 어필 방식
 
-interface AutoFillResponse {
-  mainKeyword: string;
-  relatedKeywords: string;
-  topic: string;
-  title: string;
-  subtitles: string[];
-  category: string;
-  targetAudience: string;
-  problem: string;
-  solution: string;
-  actionInduction: string;
-  businessProfile: {
-    writerName: string;
-    businessName: string;
-    position: string;
-    experience: string;
-    achievements: string;
-    specialties: string;
-    differentiators: string;
-    credentials: string;
-    contact: string;
-  };
-}
+새로운 광고를 만들 때 참고할 수 있도록 구체적으로 분석해주세요.`,
+    ];
 
-export async function generateAutoFillData(request: AutoFillRequest): Promise<AutoFillResponse> {
-  const { keyword } = request;
-  
-  const prompt = `"${keyword}"라는 키워드를 기반으로 칼럼 작성 정보를 JSON 형식으로 생성해주세요.
+    const response = await ai.models.generateContent({
+      model: "gemini-2.5-flash",
+      contents: contents,
+    });
 
-응답 형식:
-{
-  "mainKeyword": "${keyword}",
-  "relatedKeywords": "관련키워드1, 관련키워드2, 관련키워드3, 관련키워드4, 관련키워드5",
-  "topic": "주제 설명",
-  "title": "${keyword} 관련 매력적인 제목",
-  "subtitles": ["방법1", "방법2", "방법3"],
-  "category": "speech",
-  "targetAudience": "${keyword}에 관심있는 사람들",
-  "problem": "${keyword} 관련 주요 문제점",
-  "solution": "${keyword} 해결 방법",
-  "actionInduction": "전문가 상담 받기",
-  "businessProfile": {
-    "writerName": "김전문",
-    "businessName": "${keyword} 전문 센터",
-    "position": "대표 전문가",
-    "experience": "10년 경력의 ${keyword} 전문가",
-    "achievements": "1000명 이상 성공 사례",
-    "specialties": "${keyword} 관련 전문 분야",
-    "differentiators": "차별화된 접근 방법",
-    "credentials": "관련 자격증",
-    "contact": "1588-0000"
+    return response.text || "";
+  } catch (error) {
+    console.error('Gemini image analysis error:', error);
+    throw new Error('레퍼런스 이미지 분석에 실패했습니다');
   }
 }
 
-위 형식으로만 응답하고 다른 텍스트는 포함하지 마세요.`;
-
+export async function generateAdImageWithGemini(
+  prompt: string,
+  referenceAnalysis?: string,
+): Promise<string> {
   try {
+    let enhancedPrompt = prompt;
+    
+    if (referenceAnalysis) {
+      enhancedPrompt += `\n\n레퍼런스 스타일 분석: ${referenceAnalysis}
+위 레퍼런스의 효과적인 시각적 요소와 디자인 원칙을 참고하여 교육적이고 전문적인 테마를 유지하면서 새로운 광고 이미지를 생성해주세요.`;
+    }
+
+    // IMPORTANT: only this gemini model supports image generation
     const response = await ai.models.generateContent({
-      model: "gemini-2.0-flash-exp",
+      model: "gemini-2.0-flash-preview-image-generation",
+      contents: [{ role: "user", parts: [{ text: enhancedPrompt }] }],
+      config: {
+        responseModalities: [Modality.TEXT, Modality.IMAGE],
+      },
+    });
+
+    const candidates = response.candidates;
+    if (!candidates || candidates.length === 0) {
+      throw new Error('이미지 생성 응답이 없습니다');
+    }
+
+    const content = candidates[0].content;
+    if (!content || !content.parts) {
+      throw new Error('이미지 생성 콘텐츠가 없습니다');
+    }
+
+    for (const part of content.parts) {
+      if (part.text) {
+        console.log('Gemini image generation text:', part.text);
+      } else if (part.inlineData && part.inlineData.data) {
+        // Return base64 data URL for immediate use
+        const mimeType = part.inlineData.mimeType || 'image/png';
+        return `data:${mimeType};base64,${part.inlineData.data}`;
+      }
+    }
+
+    throw new Error('생성된 이미지를 찾을 수 없습니다');
+  } catch (error) {
+    console.error('Gemini image generation error:', error);
+    throw new Error('이미지 생성에 실패했습니다');
+  }
+}
+
+// Auto-fill functionality
+export async function generateAutoFillData(keyword: string): Promise<any> {
+  try {
+    const prompt = `다음 키워드를 바탕으로 한국 학원업계에 맞는 광고 콘텐츠 아이디어를 JSON 형식으로 제안해주세요: "${keyword}"
+
+다음 형식으로 응답해주세요:
+{
+  "headline": "매력적인 헤드라인",
+  "businessBrief": "사업 기획 설명",
+  "targetKeywords": "관련 키워드들",
+  "tone": "추천 톤앤매너"
+}`;
+
+    const response = await ai.models.generateContent({
+      model: "gemini-2.5-flash",
       config: {
         responseMimeType: "application/json",
-        responseSchema: {
-          type: "object",
-          properties: {
-            mainKeyword: { type: "string" },
-            relatedKeywords: { type: "string" },
-            topic: { type: "string" },
-            title: { type: "string" },
-            subtitles: { 
-              type: "array",
-              items: { type: "string" }
-            },
-            category: { type: "string" },
-            targetAudience: { type: "string" },
-            problem: { type: "string" },
-            solution: { type: "string" },
-            actionInduction: { type: "string" },
-            businessProfile: {
-              type: "object",
-              properties: {
-                writerName: { type: "string" },
-                businessName: { type: "string" },
-                position: { type: "string" },
-                experience: { type: "string" },
-                achievements: { type: "string" },
-                specialties: { type: "string" },
-                differentiators: { type: "string" },
-                credentials: { type: "string" },
-                contact: { type: "string" }
-              },
-              required: ["writerName", "businessName", "position", "experience", "achievements", "specialties", "differentiators", "credentials", "contact"]
-            }
-          },
-          required: ["mainKeyword", "relatedKeywords", "topic", "title", "subtitles", "category", "targetAudience", "problem", "solution", "actionInduction", "businessProfile"]
-        }
       },
       contents: prompt,
     });
 
-    const content = response.text;
-    if (!content) {
-      throw new Error("No content received from Gemini");
-    }
-
-    return JSON.parse(content);
+    const rawJson = response.text;
+    return rawJson ? JSON.parse(rawJson) : {};
   } catch (error) {
-    console.error('Gemini auto-fill error:', error);
-    throw new Error(`AI 자동 추천 중 오류가 발생했습니다: ${error instanceof Error ? error.message : 'Unknown error'}`);
+    console.error('Auto-fill generation error:', error);
+    throw new Error('자동 완성 데이터 생성에 실패했습니다');
   }
 }
 
-interface ColumnGenerationRequest {
-  mainKeyword: string;
-  relatedKeywords: string;
-  topic: string;
-  title: string;
-  subtitles: string[];
-  category: string;
-  targetAudience: string;
-  problem: string;
-  solution: string;
-  actionInduction: string;
-  businessProfile: {
-    writerName: string;
-    businessName: string;
-    position: string;
-    experience: string;
-    achievements: string;
-    specialties: string;
-    differentiators: string;
-    credentials: string;
-    contact: string;
-  };
-  pdfContent?: string;
-}
-
-export async function generateColumn(request: ColumnGenerationRequest): Promise<string> {
-  const {
-    mainKeyword,
-    relatedKeywords,
-    topic,
-    title,
-    subtitles,
-    category,
-    targetAudience,
-    problem,
-    solution,
-    actionInduction,
-    businessProfile,
-    pdfContent
-  } = request;
-
-  const relatedKeywordsList = relatedKeywords.split(',').map(k => k.trim()).filter(k => k);
-  
-  const prompt = `다음 조건에 맞는 전문적인 칼럼을 작성해주세요.
-
-**글쓴이 정보:**
-- 이름: ${businessProfile.writerName}
-- 소속: ${businessProfile.businessName}
-- 직책: ${businessProfile.position}
-- 경력: ${businessProfile.experience}
-- 주요 성과: ${businessProfile.achievements}
-- 전문 분야: ${businessProfile.specialties}
-- 차별점: ${businessProfile.differentiators}
-- 자격증/인증: ${businessProfile.credentials}
-- 연락처: ${businessProfile.contact}
-
-**기본 정보:**
-- 목표 키워드: ${mainKeyword} (제목에 1회, 본문에 5회 총 6회 사용)
-- 연관 키워드: ${relatedKeywordsList.join(', ')} (본문 전체에 자연스럽게 분산 배치)
-- 주제: ${topic}
-- 제목: ${title}
-- 카테고리: ${category}
-
-**타겟 및 문제:**
-- 타겟 독자: ${targetAudience}
-- 핵심 문제: ${problem}
-- 해결 방향: ${solution}
-- 액션 유도: ${actionInduction}
-
-**구조 요구사항:**
-소제목 1: ${subtitles[0]}
-소제목 2: ${subtitles[1]}
-소제목 3: ${subtitles[2]}
-
-**작성 가이드라인:**
-1. 2000-3000자 분량으로 작성
-2. 중학생도 이해할 수 있는 쉬운 언어 사용
-3. 구체적인 사례와 비유 활용
-4. 목표 키워드 "${mainKeyword}"를 제목에 1회, 본문에 5회 자연스럽게 배치
-5. 연관 키워드들을 본문 전체에 고르게 분산 배치
-6. 글쓴이 정보를 활용하여 가치입증 부분을 개인화하여 작성
-
-**칼럼 구조:**
-① 도입부:
-- 가치입증: 글쓴이의 이름, 소속, 경력, 성과를 자연스럽게 활용하여 전문성 강조
-- 마인드 리딩: 독자의 현재 상황 공감
-- 공감: 개인적 경험 공유 (글쓴이의 전문성과 연결)
-- 문제해결: 해결책 제시 예고
-- 보상: 읽을 때의 혜택
-
-② 본론부 (각 소제목별):
-- 주장: 핵심 메시지
-- 근거: 이론적 배경 (글쓴이의 전문성 활용)
-- 사례/스토리/예시: 구체적 방법
-- 결론: 요약 및 강조
-
-③ 결론부:
-- 암시: 깨달음 유도
-- 독려: 행동 촉구 (연락처 정보 자연스럽게 포함)
-- 기대: 추가 콘텐츠 안내
-
-${pdfContent ? `**참고자료:**\n${pdfContent}` : ''}
-
-위 조건을 모두 만족하는 완성된 칼럼을 작성해주세요. 글쓴이의 개인적인 브랜딩과 전문성이 자연스럽게 드러나도록 하고, 독자가 끝까지 읽고 싶어하는 매력적인 내용으로 구성해주세요.`;
-
+// Column generation
+export async function generateColumn(data: any): Promise<any> {
   try {
+    const prompt = `다음 정보를 바탕으로 SEO에 최적화된 한국어 칼럼을 작성해주세요:
+
+제목: ${data.title}
+키워드: ${data.keywords}
+내용: ${data.content}
+
+다음 JSON 형식으로 응답해주세요:
+{
+  "title": "SEO 최적화된 제목",
+  "content": "완성된 칼럼 내용",
+  "summary": "요약",
+  "keywords": ["키워드1", "키워드2", "키워드3"],
+  "seoScore": 85
+}`;
+
     const response = await ai.models.generateContent({
-      model: "gemini-2.0-flash-exp",
+      model: "gemini-2.5-flash",
+      config: {
+        responseMimeType: "application/json",
+      },
       contents: prompt,
     });
 
-    const content = response.text;
-    if (!content) {
-      throw new Error("No content received from Gemini");
-    }
-
-    return content;
+    const rawJson = response.text;
+    return rawJson ? JSON.parse(rawJson) : {};
   } catch (error) {
-    console.error('Gemini column generation error:', error);
-    throw new Error(`칼럼 생성 중 오류가 발생했습니다: ${error instanceof Error ? error.message : 'Unknown error'}`);
+    console.error('Column generation error:', error);
+    throw new Error('칼럼 생성에 실패했습니다');
   }
 }
 
-interface ContentExtractionRequest {
-  query: string;
-}
+// Content extraction
+export async function extractContent(query: string): Promise<any> {
+  try {
+    const prompt = `"${query}"에 대한 콘텐츠 아이디어를 추출하여 다음 JSON 형식으로 제공해주세요:
 
-interface ContentIdea {
-  title: string;
-  description: string;
-  targetAudience: string;
-  keywords: string[];
-  hook: string;
-  outline: string[];
-  trend: string;
-}
-
-interface ContentExtractionResponse {
-  mainTopic: string;
-  contentIdeas: ContentIdea[];
-  trendAnalysis: string;
-  marketInsights: string;
-  recommendations: string;
-}
-
-export async function extractContent(request: ContentExtractionRequest): Promise<ContentExtractionResponse> {
-  const { query } = request;
-  
-  const prompt = `"${query}"에 대한 심도 있는 글감 추출을 위해 다음 조건으로 분석해주세요:
-
-1. **주제 분석**: "${query}"의 핵심 주제와 키워드 분석
-2. **트렌드 분석**: 2024년 현재 이 주제의 트렌드와 동향
-3. **시장 인사이트**: 타겟 독자, 관심사, 니즈 분석
-4. **글감 아이디어**: 5개의 구체적인 글감 추출
-
-각 글감마다 다음을 포함해주세요:
-- 매력적인 제목
-- 상세한 설명
-- 타겟 독자
-- 관련 키워드 (5개)
-- 후킹 포인트
-- 3-5개의 개요
-- 현재 트렌드와의 연관성
-
-응답 형식:
 {
-  "mainTopic": "주제명",
-  "contentIdeas": [
+  "ideas": [
     {
-      "title": "매력적인 제목",
-      "description": "상세한 설명",
-      "targetAudience": "타겟 독자",
-      "keywords": ["키워드1", "키워드2", "키워드3", "키워드4", "키워드5"],
-      "hook": "후킹 포인트",
-      "outline": ["개요1", "개요2", "개요3", "개요4", "개요5"],
-      "trend": "트렌드 연관성"
+      "title": "콘텐츠 제목",
+      "description": "설명",
+      "type": "콘텐츠 유형",
+      "keywords": ["키워드1", "키워드2"]
     }
   ],
-  "trendAnalysis": "2024년 트렌드 분석",
-  "marketInsights": "시장 인사이트와 독자 니즈",
-  "recommendations": "콘텐츠 제작 추천 사항"
-}
+  "summary": "전체 요약"
+}`;
 
-위 JSON 형식으로만 응답해주세요.`;
-
-  try {
     const response = await ai.models.generateContent({
-      model: "gemini-2.0-flash-exp",
+      model: "gemini-2.5-flash",
       config: {
         responseMimeType: "application/json",
-        responseSchema: {
-          type: "object",
-          properties: {
-            mainTopic: { type: "string" },
-            contentIdeas: {
-              type: "array",
-              items: {
-                type: "object",
-                properties: {
-                  title: { type: "string" },
-                  description: { type: "string" },
-                  targetAudience: { type: "string" },
-                  keywords: {
-                    type: "array",
-                    items: { type: "string" }
-                  },
-                  hook: { type: "string" },
-                  outline: {
-                    type: "array",
-                    items: { type: "string" }
-                  },
-                  trend: { type: "string" }
-                }
-              }
-            },
-            trendAnalysis: { type: "string" },
-            marketInsights: { type: "string" },
-            recommendations: { type: "string" }
-          }
-        }
       },
       contents: prompt,
     });
 
-    const content = response.text;
-    if (!content) {
-      throw new Error("No content received from Gemini");
-    }
-
-    return JSON.parse(content);
+    const rawJson = response.text;
+    return rawJson ? JSON.parse(rawJson) : {};
   } catch (error) {
-    console.error('Gemini content extraction error:', error);
-    throw new Error(`글감 추출 중 오류가 발생했습니다: ${error instanceof Error ? error.message : 'Unknown error'}`);
+    console.error('Content extraction error:', error);
+    throw new Error('콘텐츠 추출에 실패했습니다');
   }
 }

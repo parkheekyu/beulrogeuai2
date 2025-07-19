@@ -1,4 +1,5 @@
 import OpenAI from "openai";
+import { analyzeReferenceImageWithGemini, generateAdImageWithGemini } from "./gemini.js";
 
 // the newest OpenAI model is "gpt-4o" which was released May 13, 2024. do not change this unless explicitly requested by the user
 const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
@@ -35,9 +36,12 @@ export async function generateAdContent(adData: AdGenerationData): Promise<AdCon
     console.log('Checking reference image:', !!adData.referenceImage);
     
     if (adData.referenceImage && adData.referenceImage.buffer) {
-      console.log('Reference image found, analyzing...');
+      console.log('Reference image found, analyzing with Gemini...');
       try {
-        referenceAnalysis = await analyzeReferenceImage(adData.referenceImage);
+        referenceAnalysis = await analyzeReferenceImageWithGemini(
+          adData.referenceImage.buffer, 
+          adData.referenceImage.mimetype
+        );
         console.log('Reference analysis result:', referenceAnalysis.substring(0, 200) + '...');
       } catch (imageError) {
         console.log('Reference image analysis failed:', imageError);
@@ -72,17 +76,26 @@ export async function generateAdContent(adData: AdGenerationData): Promise<AdCon
     if (adData.format !== "text-only") {
       try {
         const imagePrompt = createImagePrompt(adData, textContent, referenceAnalysis);
-        const imageResponse = await openai.images.generate({
-          model: "dall-e-3",
-          prompt: imagePrompt,
-          n: 1,
-          size: "1024x1024",
-          quality: "standard",
-        });
-        imageUrl = imageResponse.data[0].url;
+        console.log('Generating image with Gemini...');
+        imageUrl = await generateAdImageWithGemini(imagePrompt, referenceAnalysis);
+        console.log('Gemini image generation successful');
       } catch (imageError) {
-        console.log('Image generation failed:', imageError);
-        // Continue without image
+        console.log('Gemini image generation failed, falling back to DALL-E:', imageError);
+        try {
+          // Fallback to OpenAI DALL-E
+          const imageResponse = await openai.images.generate({
+            model: "dall-e-3",
+            prompt: imagePrompt,
+            n: 1,
+            size: "1024x1024",
+            quality: "standard",
+          });
+          imageUrl = imageResponse.data[0].url;
+          console.log('DALL-E fallback successful');
+        } catch (dalleError) {
+          console.log('Both image generation methods failed:', dalleError);
+          // Continue without image
+        }
       }
     }
 
@@ -171,17 +184,16 @@ ${referenceAnalysis}
 }
 
 function createImagePrompt(adData: AdGenerationData, textContent: any, referenceAnalysis?: string): string {
-  let prompt = `Create a professional, clean Korean educational advertisement image for ${adData.businessBrief}. 
-Style: Modern, trustworthy, educational
-Include: Korean text elements, educational symbols, professional color scheme (blue, white, green tones)
-Avoid: Cluttered design, too much text, unprofessional elements
-Format: Square aspect ratio, suitable for ${adData.platform} platform
-The image should convey expertise and trustworthiness for Korean parents choosing educational services.`;
+  let prompt = `${adData.businessBrief}에 대한 전문적이고 깔끔한 한국어 교육 광고 이미지를 생성해주세요.
 
-  if (referenceAnalysis) {
-    prompt += `\n\nReference style analysis: ${referenceAnalysis}
-Please incorporate the effective visual elements and design principles from the reference while maintaining the educational and professional theme.`;
-  }
+스타일: 현대적, 신뢰감 있는, 교육적
+포함 요소: 한국어 텍스트 요소, 교육 관련 심볼, 전문적인 색상 조합 (파란색, 흰색, 초록색 계열)
+제목: "${textContent.headline || textContent.title}"
+설명: "${textContent.bodyText}"
+버튼: "${textContent.ctaText}"
+피해야 할 요소: 복잡한 디자인, 너무 많은 텍스트, 비전문적인 요소
+형식: 정사각형 비율, ${adData.platform} 플랫폼에 적합
+한국 학부모들이 교육 서비스를 선택할 때 전문성과 신뢰감을 느낄 수 있어야 합니다.`;
 
   return prompt;
 }
