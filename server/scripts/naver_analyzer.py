@@ -6,6 +6,7 @@ from bs4 import BeautifulSoup
 import re
 import json
 import sys
+import urllib.parse
 from collections import Counter
 from urllib.parse import urljoin, urlparse
 import time
@@ -19,7 +20,7 @@ class NaverBlogAnalyzer:
         self.session.headers.update(self.headers)
 
     def search_naver_blogs(self, keyword, count=3):
-        """네이버에서 블로그 검색"""
+        """네이버에서 블로그 검색하여 실제 포스트 URL 추출"""
         search_url = f"https://search.naver.com/search.naver?where=blog&query={keyword}&start=1"
         
         try:
@@ -29,40 +30,93 @@ class NaverBlogAnalyzer:
             soup = BeautifulSoup(response.content, 'html.parser')
             blog_links = []
             
-            # 다양한 선택자로 블로그 링크 추출 시도
-            selectors = [
-                'a[href*="blog.naver.com"]',
-                '.title_link',
-                '.api_txt_lines',
-                '.sh_blog_title',
-                '.blog_title'
-            ]
+            # 네이버 블로그 검색 결과에서 링크 추출 - 더 포괄적인 방법
+            # 모든 링크에서 blog.naver.com 포함된 것들 찾기
+            all_links = soup.find_all('a', href=True)
             
-            for selector in selectors:
+            print(f"전체 링크 수: {len(all_links)}", file=sys.stderr)
+            
+            for link in all_links:
                 if len(blog_links) >= count:
                     break
                     
-                elements = soup.select(selector)
-                for elem in elements:
+                href = link.get('href')
+                if href and 'blog.naver.com' in href:
+                    # 네이버 검색 리디렉션 URL 처리
+                    if href.startswith('/url?'):
+                        # URL 파라미터에서 실제 URL 추출
+                        try:
+                            parsed = urllib.parse.parse_qs(href.split('?')[1])
+                            if 'url' in parsed:
+                                href = urllib.parse.unquote(parsed['url'][0])
+                        except:
+                            continue
+                    elif href.startswith('//'):
+                        href = 'https:' + href
+                    elif href.startswith('/'):
+                        continue  # 상대 경로는 스킵
+                    
+                    # 중복 제거 및 유효한 블로그 URL인지 확인
+                    if href not in blog_links and 'blog.naver.com' in href:
+                        # PostView URL이면 바로 추가
+                        if '/PostView.' in href:
+                            blog_links.append(href)
+                            print(f"PostView URL 추가: {href}", file=sys.stderr)
+                        else:
+                            # 일반 블로그 URL이면 포스트 번호가 있는지 확인
+                            url_parts = href.split('/')
+                            if len(url_parts) >= 5 and url_parts[4].isdigit():
+                                # 블로그ID/포스트번호 형태면 PostView로 변환
+                                blog_id = url_parts[3]
+                                post_no = url_parts[4]
+                                post_url = f"https://blog.naver.com/PostView.naver?blogId={blog_id}&logNo={post_no}"
+                                if post_url not in blog_links:
+                                    blog_links.append(post_url)
+                                    print(f"변환된 PostView URL 추가: {post_url}", file=sys.stderr)
+            
+            # 여전히 부족하면 일반 블로그 홈에서 최신 포스트 찾기
+            if len(blog_links) < count:
+                home_urls = []
+                for link in all_links:
+                    href = link.get('href')
+                    if href and 'blog.naver.com' in href and '/PostView.' not in href:
+                        if href not in home_urls and len(home_urls) < count:
+                            home_urls.append(href)
+                
+                for home_url in home_urls:
                     if len(blog_links) >= count:
                         break
-                    
-                    href = elem.get('href')
-                    if href and 'blog.naver.com' in href and href not in blog_links:
-                        # URL 정리
-                        if href.startswith('//'):
-                            href = 'https:' + href
-                        elif href.startswith('/'):
-                            href = 'https://search.naver.com' + href
-                        
-                        blog_links.append(href)
+                    try:
+                        post_url = self.get_latest_post_url(home_url)
+                        if post_url and post_url not in blog_links:
+                            blog_links.append(post_url)
+                            print(f"블로그 홈에서 추출한 포스트: {post_url}", file=sys.stderr)
+                    except:
+                        pass
             
-            print(f"추출된 블로그 링크: {blog_links}", file=sys.stderr)
+            print(f"최종 추출된 블로그 포스트 링크: {blog_links}", file=sys.stderr)
             return blog_links[:count]
             
         except Exception as e:
             print(f"블로그 검색 중 오류: {e}", file=sys.stderr)
             return []
+
+    def get_latest_post_url(self, blog_home_url):
+        """블로그 홈페이지에서 최신 포스트 URL 추출"""
+        try:
+            response = self.session.get(blog_home_url)
+            soup = BeautifulSoup(response.content, 'html.parser')
+            
+            # 최신 포스트 링크 찾기
+            post_links = soup.select('a[href*="/PostView."]')
+            if post_links:
+                href = post_links[0].get('href')
+                if href.startswith('/'):
+                    href = urljoin(blog_home_url, href)
+                return href
+        except:
+            pass
+        return None
 
     def extract_blog_content(self, blog_url):
         """개별 블로그 포스트 내용 추출"""
@@ -73,13 +127,27 @@ class NaverBlogAnalyzer:
             if 'search.naver.com' in blog_url or 'cr.shopping.naver.com' in blog_url:
                 # 리디렉션 URL에서 실제 블로그 URL 추출
                 try:
-                    redirect_response = self.session.get(blog_url, allow_redirects=True)
+                    redirect_response = self.session.get(blog_url, allow_redirects=True, timeout=10)
                     final_url = redirect_response.url
                     if 'blog.naver.com' in final_url:
                         blog_url = final_url
                         print(f"리디렉션된 URL: {blog_url}", file=sys.stderr)
-                except:
-                    pass
+                except Exception as redirect_error:
+                    print(f"리디렉션 처리 중 오류: {redirect_error}", file=sys.stderr)
+            
+            # URL이 PostView 형태가 아니면 변환 시도
+            if 'blog.naver.com' in blog_url and '/PostView.' not in blog_url:
+                # 블로그 ID와 포스트 번호 추출 시도
+                try:
+                    url_parts = blog_url.split('/')
+                    if len(url_parts) >= 4:
+                        blog_id = url_parts[3]
+                        if len(url_parts) >= 5 and url_parts[4].isdigit():
+                            post_no = url_parts[4]
+                            blog_url = f"https://blog.naver.com/PostView.naver?blogId={blog_id}&logNo={post_no}"
+                            print(f"URL 변환: {blog_url}", file=sys.stderr)
+                except Exception as url_error:
+                    print(f"URL 변환 중 오류: {url_error}", file=sys.stderr)
             
             # 모바일 버전 처리
             if 'm.blog.naver.com' in blog_url:
