@@ -353,9 +353,9 @@ ${validatedData.businessProfile?.differentiators || '차별화된 방법'}으로
 
       console.log(`키워드 분석 시작: ${keyword}`);
 
-      // Python 스크립트 실행
+      // 개선된 네이버 API 기반 Python 스크립트 실행
       const { spawn } = await import('child_process');
-      const pythonProcess = spawn('python3', ['server/scripts/naver_analyzer.py', keyword]);
+      const pythonProcess = spawn('python3', ['server/scripts/improved_naver_analyzer.py', keyword]);
 
       let output = '';
       let errorOutput = '';
