@@ -275,27 +275,56 @@ class NaverBlogAnalyzer:
             }
         
         # 2. 각 블로그 내용 추출
-        blog_contents = []
+        all_texts = []
+        blog_details = []
         successful_extractions = 0
         
         for i, url in enumerate(blog_urls):
             print(f"블로그 {i+1} 내용 추출 중...", file=sys.stderr)
             content = self.extract_blog_content(url)
             if content:
-                blog_contents.append(content)
+                all_texts.append(content)
                 successful_extractions += 1
+                
+                # 제목과 내용 분리 (첫 줄을 제목으로 간주)
+                lines = content.split('\n')
+                title = lines[0] if lines else "제목 없음"
+                if len(title) > 100:
+                    title = title[:100] + "..."
+                
+                # 미리보기용 내용 (500자 제한)
+                preview_content = content[:500] + "..." if len(content) > 500 else content
+                
+                blog_details.append({
+                    "url": url,
+                    "title": title.strip(),
+                    "content": preview_content,
+                    "length": len(content)
+                })
+                
                 print(f"블로그 {i+1} 추출 완료 (길이: {len(content)}자)", file=sys.stderr)
             else:
                 print(f"블로그 {i+1} 추출 실패", file=sys.stderr)
         
+        if not all_texts:
+            return {
+                "keyword": keyword,
+                "blogs_found": len(blog_urls),
+                "blogs_extracted": 0,
+                "word_frequency": [],
+                "blog_contents": [],
+                "error": "블로그 내용을 추출할 수 없습니다."
+            }
+        
         # 3. 단어 빈도 분석
-        word_frequency = self.analyze_word_frequency(blog_contents)
+        word_frequency = self.analyze_word_frequency(all_texts)
         
         return {
             "keyword": keyword,
             "blogs_found": len(blog_urls),
             "blogs_extracted": successful_extractions,
             "word_frequency": word_frequency,
+            "blog_contents": blog_details,
             "total_words": sum(count for word, count in word_frequency)
         }
 

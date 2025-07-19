@@ -15,12 +15,20 @@ interface WordFrequency {
   count: number;
 }
 
+interface BlogContent {
+  url: string;
+  title: string;
+  content: string;
+  length: number;
+}
+
 interface AnalysisResult {
   keyword: string;
   blogs_found: number;
   blogs_extracted: number;
   word_frequency: [string, number][];
   total_words: number;
+  blog_contents?: BlogContent[];
   error?: string;
 }
 
@@ -229,6 +237,54 @@ export default function KeywordAnalyzer() {
                       ))}
                     </div>
                   </ScrollArea>
+                </CardContent>
+              </Card>
+            )}
+
+            {/* 분석된 블로그 글 목록 */}
+            {analysisResult.blog_contents && analysisResult.blog_contents.length > 0 && (
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <FileText className="h-5 w-5" />
+                    분석된 블로그 글 ({analysisResult.blog_contents.length}개)
+                  </CardTitle>
+                  <CardDescription>
+                    키워드 분석에 사용된 네이버 블로그 글들입니다
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-4">
+                    {analysisResult.blog_contents.map((blog, index) => (
+                      <div
+                        key={blog.url}
+                        className="p-4 bg-gray-50 dark:bg-gray-800 rounded-lg border"
+                      >
+                        <div className="flex items-start justify-between mb-2">
+                          <div className="flex items-center gap-2">
+                            <Badge variant="outline">블로그 {index + 1}</Badge>
+                            <span className="text-sm text-gray-500">
+                              {blog.length}자
+                            </span>
+                          </div>
+                          <a
+                            href={blog.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-blue-600 hover:text-blue-800 text-sm"
+                          >
+                            원본 보기 →
+                          </a>
+                        </div>
+                        <h4 className="font-semibold text-gray-900 dark:text-white mb-2">
+                          {blog.title}
+                        </h4>
+                        <p className="text-sm text-gray-600 dark:text-gray-300 line-clamp-3">
+                          {blog.content}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
                 </CardContent>
               </Card>
             )}
