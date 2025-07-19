@@ -66,11 +66,8 @@ export default function AdCreator() {
 
   const generateAdMutation = useMutation({
     mutationFn: async (data: AdFormData) => {
-      const response = await apiRequest("/api/ads/generate", {
-        method: "POST",
-        body: JSON.stringify(data),
-      });
-      return response;
+      const response = await apiRequest("POST", "/api/ads/generate", data);
+      return await response.json();
     },
     onSuccess: (data: AdResult) => {
       setAdResult(data);
