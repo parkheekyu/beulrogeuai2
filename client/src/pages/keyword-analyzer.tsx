@@ -251,6 +251,113 @@ export default function KeywordAnalyzer() {
               </Card>
             )}
 
+            {/* 단어 나열 */}
+            {analysisResult?.word_frequency && analysisResult.word_frequency.length > 0 && (
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <TrendingUp className="h-5 w-5" />
+                      추출된 키워드 목록
+                    </div>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        const forbiddenWords = [
+                          '마약', '총기', '도검', '폭약', '음란물', '점집',
+                          '해킹', '개인정보', '이미테이션', '도박',
+                          '다이어트', '의약품', '담배술', '건강기능식품',
+                          '문신', '성인용품', '성인사이트', '성형', '시술',
+                          '고위험군', '법률', '금융', '보험', '대출', '병원',
+                          '최고', '최초', '최대', '제일', '최상', '강추',
+                          '1등', '위', '장담', '100%', '할인', '무료', '공짜',
+                          '대박', '최저가', '배송', '총알', '특급배송',
+                          '직구', '공구', '구매대행', '이벤트', '대행',
+                          '보장', '상담', '바로가기', '연락처', '이메일',
+                          '전화', '추천', '추천인', '다운로드', '가입',
+                          '빠른', '저렴한', '잘하는',
+                          '대부업', '저금리', '금리',
+                          '햇살론', '신용', '카드', '재무설계',
+                          '수수료', '보상', '카드론', '수익', '코인',
+                          '캐피탈', '계좌', '이자', '펀드',
+                          '치료', '무절개', '최소절개', '무통증',
+                          '임플란트', '질환', '질병', '의료', '예방', '내원',
+                          '의사', '의료기기', '수술',
+                          '완치', '확실', '가장', '최신의', '최고의',
+                          '최상의', '최소한', '부작용없이', '안전한',
+                          '확률적으로', '0%', '보장', '정확',
+                          '치료경험담', '시술후기', '선정의료기관'
+                        ];
+                        
+                        const validWords = analysisResult.word_frequency
+                          .map(([word]) => word)
+                          .filter(word => !forbiddenWords.some(forbidden => word.includes(forbidden)));
+                        
+                        const wordList = validWords.join(', ');
+                        navigator.clipboard.writeText(wordList);
+                        toast({
+                          title: "복사 완료",
+                          description: `${validWords.length}개 키워드가 클립보드에 복사되었습니다.`,
+                        });
+                      }}
+                    >
+                      <Copy className="h-4 w-4 mr-1" />
+                      복사
+                    </Button>
+                  </CardTitle>
+                  <CardDescription>
+                    금지 키워드는 빨간색으로 표시되며 복사에서 제외됩니다
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <div className="bg-gray-50 dark:bg-gray-800 p-4 rounded-md border">
+                    <div className="flex flex-wrap gap-1 text-sm leading-relaxed">
+                      {analysisResult.word_frequency.map(([word], index) => {
+                        const forbiddenWords = [
+                          '마약', '총기', '도검', '폭약', '음란물', '점집',
+                          '해킹', '개인정보', '이미테이션', '도박',
+                          '다이어트', '의약품', '담배술', '건강기능식품',
+                          '문신', '성인용품', '성인사이트', '성형', '시술',
+                          '고위험군', '법률', '금융', '보험', '대출', '병원',
+                          '최고', '최초', '최대', '제일', '최상', '강추',
+                          '1등', '위', '장담', '100%', '할인', '무료', '공짜',
+                          '대박', '최저가', '배송', '총알', '특급배송',
+                          '직구', '공구', '구매대행', '이벤트', '대행',
+                          '보장', '상담', '바로가기', '연락처', '이메일',
+                          '전화', '추천', '추천인', '다운로드', '가입',
+                          '빠른', '저렴한', '잘하는',
+                          '대부업', '저금리', '금리',
+                          '햇살론', '신용', '카드', '재무설계',
+                          '수수료', '보상', '카드론', '수익', '코인',
+                          '캐피탈', '계좌', '이자', '펀드',
+                          '치료', '무절개', '최소절개', '무통증',
+                          '임플란트', '질환', '질병', '의료', '예방', '내원',
+                          '의사', '의료기기', '수술',
+                          '완치', '확실', '가장', '최신의', '최고의',
+                          '최상의', '최소한', '부작용없이', '안전한',
+                          '확률적으로', '0%', '보장', '정확',
+                          '치료경험담', '시술후기', '선정의료기관'
+                        ];
+                        
+                        const isForbidden = forbiddenWords.some(forbidden => word.includes(forbidden));
+                        const isLast = index === analysisResult.word_frequency.length - 1;
+                        
+                        return (
+                          <span
+                            key={word}
+                            className={isForbidden ? "text-red-500 font-medium" : "text-gray-700 dark:text-gray-300"}
+                          >
+                            {word}{!isLast && ', '}
+                          </span>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+
             {/* 형태소 분석 결과 */}
             {analysisResult?.word_frequency && (
               <Card>
