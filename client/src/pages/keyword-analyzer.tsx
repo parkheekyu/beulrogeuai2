@@ -242,7 +242,8 @@ export default function KeywordAnalyzer() {
             )}
 
             {/* 분석된 블로그 글 목록 */}
-            {analysisResult.blog_contents && analysisResult.blog_contents.length > 0 && (
+            {console.log("블로그 내용 확인:", analysisResult?.blog_contents)}
+            {analysisResult && analysisResult.blog_contents && analysisResult.blog_contents.length > 0 && (
               <Card>
                 <CardHeader>
                   <CardTitle className="flex items-center gap-2">
