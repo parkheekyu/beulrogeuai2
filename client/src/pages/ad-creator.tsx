@@ -1,622 +1,683 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-
 import { Badge } from "@/components/ui/badge";
-import { Separator } from "@/components/ui/separator";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Loader2, Sparkles, Copy, Download, Image, FileText, Palette, Target, Upload, X } from "lucide-react";
-import { apiRequest } from "@/lib/queryClient";
+import { 
+  Loader2, 
+  Palette, 
+  Upload, 
+  Type, 
+  Image as ImageIcon, 
+  Download, 
+  Copy, 
+  Move3D, 
+  RotateCw,
+  Wand2,
+  Plus,
+  Trash2,
+  Save
+} from "lucide-react";
+import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 
-const adFormSchema = z.object({
-  platform: z.string().min(1, "플랫폼을 선택해주세요"),
-  format: z.string().min(1, "형식을 선택해주세요"),
-  businessBrief: z.string().min(10, "광고 기획을 최소 10자 이상 입력해주세요"),
-  referenceImage: z.any().optional(),
-  headline: z.string().optional(),
-  ctaText: z.string().optional(),
-  targetKeywords: z.string().optional(),
-  tone: z.string().optional(),
-});
+interface AdElement {
+  id: string;
+  type: "text" | "image";
+  content: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  fontSize?: number;
+  fontColor?: string;
+  fontFamily?: string;
+  fontWeight?: string;
+  textAlign?: string;
+  rotation?: number;
+}
 
-type AdFormData = z.infer<typeof adFormSchema>;
-
-interface AdResult {
-  textContent: {
-    headline: string;
-    title?: string;
-    bodyText: string;
-    description?: string;
-    ctaText: string;
-    hashtags: string[];
-  };
-  preview: string;
-  imageUrl?: string;
+interface AdTemplate {
+  id: number;
+  name: string;
+  category: string;
+  platform: string;
+  format: string;
+  backgroundImage?: string;
+  backgroundColor: string;
+  elements: AdElement[];
 }
 
 export default function AdCreator() {
-  const [adResult, setAdResult] = useState<AdResult | null>(null);
-  const [referenceImage, setReferenceImage] = useState<File | null>(null);
-  const [referenceImagePreview, setReferenceImagePreview] = useState<string | null>(null);
+  const [selectedTemplate, setSelectedTemplate] = useState<AdTemplate | null>(null);
+  const [elements, setElements] = useState<AdElement[]>([]);
+  const [selectedElement, setSelectedElement] = useState<string | null>(null);
+  const [backgroundColor, setBackgroundColor] = useState("#ffffff");
+  const [backgroundImage, setBackgroundImage] = useState<string | null>(null);
+  const [aiCommand, setAiCommand] = useState("");
+  const [projectTitle, setProjectTitle] = useState("");
+  const canvasRef = useRef<HTMLDivElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
 
-  const form = useForm<AdFormData>({
-    resolver: zodResolver(adFormSchema),
-    defaultValues: {
-      platform: "",
-      format: "",
-      businessBrief: "",
-      referenceImage: null,
-      headline: "",
-      ctaText: "",
-      targetKeywords: "",
-      tone: "professional",
+  // 기본 템플릿들
+  const defaultTemplates: AdTemplate[] = [
+    {
+      id: 1,
+      name: "학원 홍보용 - 인스타그램",
+      category: "학원",
+      platform: "instagram",
+      format: "1:1",
+      backgroundColor: "#4f46e5",
+      elements: [
+        {
+          id: "title",
+          type: "text",
+          content: "○○○ 학원",
+          x: 50,
+          y: 50,
+          width: 300,
+          height: 60,
+          fontSize: 32,
+          fontColor: "#ffffff",
+          fontFamily: "Arial",
+          fontWeight: "bold",
+          textAlign: "center"
+        },
+        {
+          id: "subtitle",
+          type: "text",
+          content: "전문 강사진과 함께하는\n체계적인 교육",
+          x: 50,
+          y: 150,
+          width: 300,
+          height: 80,
+          fontSize: 18,
+          fontColor: "#ffffff",
+          fontFamily: "Arial",
+          fontWeight: "normal",
+          textAlign: "center"
+        },
+        {
+          id: "cta",
+          type: "text",
+          content: "지금 상담받기",
+          x: 125,
+          y: 300,
+          width: 150,
+          height: 40,
+          fontSize: 16,
+          fontColor: "#4f46e5",
+          fontFamily: "Arial",
+          fontWeight: "bold",
+          textAlign: "center"
+        }
+      ]
     },
-  });
-
-  // Get business profile for auto-fill
-  const { data: businessProfile } = useQuery({
-    queryKey: ["/api/business-profile"],
-  });
-
-  const generateAdMutation = useMutation({
-    mutationFn: async (data: AdFormData) => {
-      console.log('Starting ad generation...', data);
-      console.log('Reference image state:', referenceImage);
-      
-      const formData = new FormData();
-      formData.append('platform', data.platform);
-      formData.append('format', data.format);
-      formData.append('businessBrief', data.businessBrief);
-      if (data.headline) formData.append('headline', data.headline);
-      if (data.ctaText) formData.append('ctaText', data.ctaText);
-      if (data.targetKeywords) formData.append('targetKeywords', data.targetKeywords);
-      if (data.tone) formData.append('tone', data.tone);
-      if (referenceImage) {
-        console.log('Appending reference image to FormData:', referenceImage.name, referenceImage.size);
-        formData.append('referenceImage', referenceImage);
-      }
-
-      console.log('FormData prepared, sending request...');
-
-      const response = await fetch("/api/ads/generate", {
-        method: "POST",
-        body: formData,
-      });
-
-      console.log('Response received:', response.status);
-
-      if (!response.ok) {
-        const error = await response.text();
-        console.error('API Error:', error);
-        throw new Error(error);
-      }
-
-      const result = await response.json();
-      console.log('Ad generation successful:', result);
-      return result;
+    {
+      id: 2,
+      name: "학원 홍보용 - 스토리",
+      category: "학원",
+      platform: "instagram",
+      format: "9:16",
+      backgroundColor: "#10b981",
+      elements: [
+        {
+          id: "title",
+          type: "text",
+          content: "새학기 모집",
+          x: 50,
+          y: 100,
+          width: 300,
+          height: 60,
+          fontSize: 36,
+          fontColor: "#ffffff",
+          fontFamily: "Arial",
+          fontWeight: "bold",
+          textAlign: "center"
+        },
+        {
+          id: "subtitle",
+          type: "text",
+          content: "성적 향상의 비결\n전문 교육 시스템",
+          x: 50,
+          y: 200,
+          width: 300,
+          height: 100,
+          fontSize: 20,
+          fontColor: "#ffffff",
+          fontFamily: "Arial",
+          fontWeight: "normal",
+          textAlign: "center"
+        }
+      ]
     },
-    onSuccess: (data: AdResult) => {
-      console.log('Mutation success, setting result:', data);
-      setAdResult(data);
-      toast({
-        title: "광고 소재 생성 완료",
-        description: "AI가 생성한 광고 소재를 확인해보세요.",
-      });
-    },
-    onError: (error) => {
-      console.error('Mutation error:', error);
-      toast({
-        title: "생성 실패",
-        description: error instanceof Error ? error.message : "광고 소재 생성에 실패했습니다",
-        variant: "destructive",
-      });
-    },
-  });
-
-  const onSubmit = (data: AdFormData) => {
-    generateAdMutation.mutate(data);
-  };
-
-  const loadBusinessInfo = () => {
-    if (businessProfile) {
-      form.setValue("businessBrief", `${businessProfile.businessName} - ${businessProfile.businessDescription}`);
-      toast({
-        title: "사업체 정보 불러오기 완료",
-        description: "저장된 사업체 정보를 양식에 적용했습니다.",
-      });
+    {
+      id: 3,
+      name: "전단지 템플릿 - A4",
+      category: "학원",
+      platform: "flyer",
+      format: "a4",
+      backgroundColor: "#f8fafc",
+      elements: [
+        {
+          id: "header",
+          type: "text",
+          content: "○○○ 학원",
+          x: 50,
+          y: 30,
+          width: 500,
+          height: 80,
+          fontSize: 48,
+          fontColor: "#1e293b",
+          fontFamily: "Arial",
+          fontWeight: "bold",
+          textAlign: "center"
+        },
+        {
+          id: "content",
+          type: "text",
+          content: "• 체계적인 커리큘럼\n• 개인별 맞춤 지도\n• 소수 정예 수업\n• 무료 상담 진행",
+          x: 50,
+          y: 150,
+          width: 500,
+          height: 200,
+          fontSize: 18,
+          fontColor: "#475569",
+          fontFamily: "Arial",
+          fontWeight: "normal",
+          textAlign: "left"
+        }
+      ]
     }
+  ];
+
+  const handleTemplateSelect = (template: AdTemplate) => {
+    setSelectedTemplate(template);
+    setElements([...template.elements]);
+    setBackgroundColor(template.backgroundColor);
+    setBackgroundImage(template.backgroundImage || null);
+    setProjectTitle(template.name);
   };
 
-  const copyToClipboard = (text: string) => {
-    navigator.clipboard.writeText(text);
-    toast({
-      title: "복사 완료",
-      description: "클립보드에 복사되었습니다.",
-    });
+  const handleElementClick = (elementId: string) => {
+    setSelectedElement(elementId === selectedElement ? null : elementId);
+  };
+
+  const updateElement = (elementId: string, updates: Partial<AdElement>) => {
+    setElements(prev => prev.map(el => 
+      el.id === elementId ? { ...el, ...updates } : el
+    ));
+  };
+
+  const addTextElement = () => {
+    const newElement: AdElement = {
+      id: `text_${Date.now()}`,
+      type: "text",
+      content: "새 텍스트",
+      x: 100,
+      y: 100,
+      width: 200,
+      height: 40,
+      fontSize: 16,
+      fontColor: "#000000",
+      fontFamily: "Arial",
+      fontWeight: "normal",
+      textAlign: "left"
+    };
+    setElements(prev => [...prev, newElement]);
+  };
+
+  const deleteElement = (elementId: string) => {
+    setElements(prev => prev.filter(el => el.id !== elementId));
+    if (selectedElement === elementId) {
+      setSelectedElement(null);
+    }
   };
 
   const handleImageUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (file) {
-      if (file.size > 10 * 1024 * 1024) {
-        toast({
-          title: "파일 크기 초과",
-          description: "이미지 파일은 10MB 이하만 업로드 가능합니다.",
-          variant: "destructive",
-        });
-        return;
-      }
-
-      if (!file.type.startsWith('image/')) {
-        toast({
-          title: "잘못된 파일 형식",
-          description: "이미지 파일만 업로드 가능합니다.",
-          variant: "destructive",
-        });
-        return;
-      }
-
-      setReferenceImage(file);
       const reader = new FileReader();
       reader.onload = (e) => {
-        setReferenceImagePreview(e.target?.result as string);
+        setBackgroundImage(e.target?.result as string);
       };
       reader.readAsDataURL(file);
-      
-      form.setValue("referenceImage", file);
-      toast({
-        title: "이미지 업로드 완료",
-        description: "레퍼런스 이미지가 업로드되었습니다.",
+    }
+  };
+
+  // AI 명령어 처리
+  const processAiCommandMutation = useMutation({
+    mutationFn: async (command: string) => {
+      return apiRequest("/api/ads/ai-command", "POST", {
+        command,
+        elements,
+        backgroundColor,
+        backgroundImage
       });
+    },
+    onSuccess: (data) => {
+      if (data.elements) setElements(data.elements);
+      if (data.backgroundColor) setBackgroundColor(data.backgroundColor);
+      if (data.backgroundImage) setBackgroundImage(data.backgroundImage);
+      toast({
+        title: "AI 명령어 실행 완료",
+        description: "광고 소재가 업데이트되었습니다.",
+      });
+      setAiCommand("");
+    },
+    onError: (error) => {
+      toast({
+        title: "AI 명령어 실행 실패",
+        description: error instanceof Error ? error.message : "명령어 실행에 실패했습니다",
+        variant: "destructive",
+      });
+    },
+  });
+
+  // 프로젝트 저장
+  const saveProjectMutation = useMutation({
+    mutationFn: async () => {
+      return apiRequest("/api/ads/save", "POST", {
+        title: projectTitle,
+        elements,
+        backgroundColor,
+        backgroundImage,
+        templateId: selectedTemplate?.id
+      });
+    },
+    onSuccess: () => {
+      toast({
+        title: "프로젝트 저장 완료",
+        description: "광고 소재가 저장되었습니다.",
+      });
+      queryClient.invalidateQueries({ queryKey: ["/api/ads"] });
+    },
+    onError: (error) => {
+      toast({
+        title: "저장 실패",
+        description: error instanceof Error ? error.message : "저장에 실패했습니다",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const selectedElementData = elements.find(el => el.id === selectedElement);
+
+  const getCanvasSize = () => {
+    if (!selectedTemplate) return { width: 400, height: 400 };
+    
+    switch (selectedTemplate.format) {
+      case "1:1": return { width: 400, height: 400 };
+      case "9:16": return { width: 300, height: 533 };
+      case "16:9": return { width: 533, height: 300 };
+      case "a4": return { width: 400, height: 566 };
+      default: return { width: 400, height: 400 };
     }
   };
 
-  const removeReferenceImage = () => {
-    setReferenceImage(null);
-    setReferenceImagePreview(null);
-    form.setValue("referenceImage", null);
-    toast({
-      title: "이미지 제거 완료",
-      description: "레퍼런스 이미지가 제거되었습니다.",
-    });
-  };
-
-  const platformOptions = [
-    { value: "meta", label: "Meta (페이스북/인스타그램)" },
-    { value: "google", label: "구글 애드워즈" },
-    { value: "kakao", label: "카카오 비즈보드" },
-    { value: "flyer", label: "전단지/인쇄물" },
-  ];
-
-  const getFormatOptions = (platform: string) => {
-    switch (platform) {
-      case "meta":
-        return [
-          { value: "1:1", label: "정사각형 (1:1)" },
-          { value: "9:16", label: "스토리 (9:16)" },
-          { value: "16:9", label: "가로형 (16:9)" },
-        ];
-      case "google":
-        return [
-          { value: "search", label: "검색 광고" },
-          { value: "display", label: "디스플레이 광고" },
-          { value: "responsive", label: "반응형 광고" },
-        ];
-      case "kakao":
-        return [
-          { value: "moment", label: "모먼트 광고" },
-          { value: "talk", label: "톡보드" },
-          { value: "banner", label: "배너 광고" },
-        ];
-      case "flyer":
-        return [
-          { value: "a4", label: "A4 전단지" },
-          { value: "postcard", label: "엽서형" },
-          { value: "banner", label: "현수막" },
-        ];
-      default:
-        return [];
-    }
-  };
+  const canvasSize = getCanvasSize();
 
   return (
-    <div className="flex-1 overflow-hidden bg-slate-50">
+    <div className="flex-1 bg-gray-50 dark:bg-gray-900 overflow-hidden">
       <div className="h-full flex">
-        {/* Main Content */}
+        {/* 좌측 사이드바 - 템플릿 선택 */}
+        <div className="w-80 bg-white dark:bg-gray-800 border-r border-gray-200 dark:border-gray-700 flex flex-col">
+          <div className="p-4 border-b border-gray-200 dark:border-gray-700">
+            <h2 className="text-lg font-semibold text-gray-900 dark:text-white flex items-center">
+              <Palette className="h-5 w-5 mr-2" />
+              템플릿 선택
+            </h2>
+          </div>
+          
+          <ScrollArea className="flex-1 p-4">
+            <div className="space-y-3">
+              {defaultTemplates.map((template) => (
+                <Card 
+                  key={template.id} 
+                  className={`cursor-pointer transition-all hover:shadow-md ${
+                    selectedTemplate?.id === template.id ? 'ring-2 ring-blue-500' : ''
+                  }`}
+                  onClick={() => handleTemplateSelect(template)}
+                >
+                  <CardContent className="p-3">
+                    <div className="flex items-center justify-between mb-2">
+                      <h3 className="font-medium text-sm text-gray-900 dark:text-white">
+                        {template.name}
+                      </h3>
+                      <Badge variant="secondary" className="text-xs">
+                        {template.format}
+                      </Badge>
+                    </div>
+                    <div className="flex gap-1 mb-2">
+                      <Badge variant="outline" className="text-xs">
+                        {template.platform}
+                      </Badge>
+                      <Badge variant="outline" className="text-xs">
+                        {template.category}
+                      </Badge>
+                    </div>
+                    <div 
+                      className="w-full h-16 rounded border border-gray-200 dark:border-gray-600 relative overflow-hidden"
+                      style={{ 
+                        backgroundColor: template.backgroundColor,
+                        backgroundImage: template.backgroundImage ? `url(${template.backgroundImage})` : undefined,
+                        backgroundSize: 'cover',
+                        backgroundPosition: 'center'
+                      }}
+                    >
+                      {template.elements.slice(0, 2).map((element) => (
+                        <div
+                          key={element.id}
+                          className="absolute text-xs font-medium overflow-hidden"
+                          style={{
+                            left: `${(element.x / 400) * 100}%`,
+                            top: `${(element.y / 400) * 100}%`,
+                            width: `${(element.width / 400) * 100}%`,
+                            height: `${(element.height / 400) * 100}%`,
+                            color: element.fontColor,
+                            fontSize: `${(element.fontSize || 16) / 4}px`,
+                            textAlign: element.textAlign as any,
+                            fontWeight: element.fontWeight,
+                            fontFamily: element.fontFamily
+                          }}
+                        >
+                          {element.content}
+                        </div>
+                      ))}
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          </ScrollArea>
+        </div>
+
+        {/* 메인 편집 영역 */}
         <div className="flex-1 flex flex-col">
-          {/* Header */}
-          <div className="bg-white border-b border-slate-200 px-6 py-4">
+          {/* 상단 툴바 */}
+          <div className="bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 p-4">
             <div className="flex items-center justify-between">
-              <div>
-                <h1 className="text-2xl font-bold text-slate-800 flex items-center">
-                  <Palette className="mr-3 text-primary" />
-                  광고 소재 생성기
-                </h1>
-                <p className="text-slate-600 mt-1">AI로 플랫폼별 최적화된 광고 소재를 생성하세요</p>
+              <div className="flex items-center gap-4">
+                <Input
+                  placeholder="프로젝트 제목"
+                  value={projectTitle}
+                  onChange={(e) => setProjectTitle(e.target.value)}
+                  className="w-64"
+                />
+                <Button onClick={addTextElement} size="sm">
+                  <Type className="h-4 w-4 mr-1" />
+                  텍스트 추가
+                </Button>
+                <Button onClick={() => fileInputRef.current?.click()} size="sm">
+                  <Upload className="h-4 w-4 mr-1" />
+                  배경 이미지
+                </Button>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*"
+                  onChange={handleImageUpload}
+                  className="hidden"
+                />
               </div>
+              <div className="flex items-center gap-2">
+                <Button 
+                  onClick={() => saveProjectMutation.mutate()} 
+                  disabled={!projectTitle || saveProjectMutation.isPending}
+                >
+                  {saveProjectMutation.isPending ? (
+                    <Loader2 className="h-4 w-4 mr-1 animate-spin" />
+                  ) : (
+                    <Save className="h-4 w-4 mr-1" />
+                  )}
+                  저장
+                </Button>
+              </div>
+            </div>
+            
+            {/* AI 명령어 입력 */}
+            <div className="mt-4 flex gap-2">
+              <Input
+                placeholder="AI 명령어: '제목을 빨간색으로 변경', '배경을 파란색으로', '폰트 크기를 크게' 등"
+                value={aiCommand}
+                onChange={(e) => setAiCommand(e.target.value)}
+                className="flex-1"
+                onKeyPress={(e) => e.key === 'Enter' && aiCommand.trim() && processAiCommandMutation.mutate(aiCommand)}
+              />
+              <Button 
+                onClick={() => processAiCommandMutation.mutate(aiCommand)}
+                disabled={!aiCommand.trim() || processAiCommandMutation.isPending}
+              >
+                {processAiCommandMutation.isPending ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Wand2 className="h-4 w-4" />
+                )}
+              </Button>
             </div>
           </div>
 
-          {/* Content */}
-          <div className="flex-1 p-6 overflow-auto">
-            <div className="space-y-6">
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="flex items-center">
-                      <Target className="mr-2" />
-                      광고 설정
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <Form {...form}>
-                      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-                        <div className="grid grid-cols-2 gap-4">
-                          <FormField
-                            control={form.control}
-                            name="platform"
-                            render={({ field }) => (
-                              <FormItem>
-                                <FormLabel>광고 플랫폼</FormLabel>
-                                <Select onValueChange={field.onChange} value={field.value}>
-                                  <FormControl>
-                                    <SelectTrigger>
-                                      <SelectValue placeholder="플랫폼 선택" />
-                                    </SelectTrigger>
-                                  </FormControl>
-                                  <SelectContent>
-                                    {platformOptions.map((option) => (
-                                      <SelectItem key={option.value} value={option.value}>
-                                        {option.label}
-                                      </SelectItem>
-                                    ))}
-                                  </SelectContent>
-                                </Select>
-                                <FormMessage />
-                              </FormItem>
-                            )}
-                          />
-
-                          <FormField
-                            control={form.control}
-                            name="format"
-                            render={({ field }) => (
-                              <FormItem>
-                                <FormLabel>광고 형식</FormLabel>
-                                <Select onValueChange={field.onChange} value={field.value}>
-                                  <FormControl>
-                                    <SelectTrigger>
-                                      <SelectValue placeholder="형식 선택" />
-                                    </SelectTrigger>
-                                  </FormControl>
-                                  <SelectContent>
-                                    {getFormatOptions(form.watch("platform")).map((option) => (
-                                      <SelectItem key={option.value} value={option.value}>
-                                        {option.label}
-                                      </SelectItem>
-                                    ))}
-                                  </SelectContent>
-                                </Select>
-                                <FormMessage />
-                              </FormItem>
-                            )}
-                          />
-                        </div>
-
-                        <FormField
-                          control={form.control}
-                          name="businessBrief"
-                          render={({ field }) => (
-                            <FormItem>
-                              <FormLabel className="flex items-center justify-between">
-                                광고 기획
-                                {businessProfile && (
-                                  <Button
-                                    type="button"
-                                    variant="outline"
-                                    size="sm"
-                                    onClick={loadBusinessInfo}
-                                  >
-                                    사업체 정보 불러오기
-                                  </Button>
-                                )}
-                              </FormLabel>
-                              <FormControl>
-                                <Textarea
-                                  placeholder="어떤 광고를 만들지 기획 내용을 입력해주세요"
-                                  {...field}
-                                  rows={3}
-                                />
-                              </FormControl>
-                              <FormMessage />
-                            </FormItem>
-                          )}
-                        />
-
-                        {/* Reference Image Upload */}
-                        <FormField
-                          control={form.control}
-                          name="referenceImage"
-                          render={({ field }) => (
-                            <FormItem>
-                              <FormLabel>레퍼런스 광고 (선택사항)</FormLabel>
-                              <FormControl>
-                                <div className="space-y-4">
-                                  {!referenceImagePreview ? (
-                                    <div className="relative border-2 border-dashed border-slate-300 rounded-lg p-6 text-center hover:border-slate-400 transition-colors cursor-pointer">
-                                      <Upload className="mx-auto h-12 w-12 text-slate-400 mb-4" />
-                                      <div className="space-y-2">
-                                        <p className="text-sm text-slate-600">
-                                          참고할 광고 이미지를 업로드해주세요
-                                        </p>
-                                        <p className="text-xs text-slate-500">
-                                          JPG, PNG 파일 (최대 10MB)
-                                        </p>
-                                      </div>
-                                      <input
-                                        type="file"
-                                        accept="image/*"
-                                        onChange={handleImageUpload}
-                                        className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-                                      />
-                                    </div>
-                                  ) : (
-                                    <div className="relative">
-                                      <img
-                                        src={referenceImagePreview}
-                                        alt="Reference"
-                                        className="w-full h-48 object-contain bg-slate-50 rounded-lg border"
-                                      />
-                                      <Button
-                                        type="button"
-                                        variant="destructive"
-                                        size="sm"
-                                        className="absolute top-2 right-2"
-                                        onClick={removeReferenceImage}
-                                      >
-                                        <X className="h-4 w-4" />
-                                      </Button>
-                                      <div className="mt-2 p-2 bg-slate-50 rounded text-xs text-slate-600">
-                                        업로드된 파일: {referenceImage?.name}
-                                      </div>
-                                    </div>
-                                  )}
-                                </div>
-                              </FormControl>
-                              <FormMessage />
-                            </FormItem>
-                          )}
-                        />
-
-                        <div className="grid grid-cols-2 gap-4">
-                          <FormField
-                            control={form.control}
-                            name="headline"
-                            render={({ field }) => (
-                              <FormItem>
-                                <FormLabel>메인 헤드라인 (선택사항)</FormLabel>
-                                <FormControl>
-                                  <Input placeholder="원하는 헤드라인" {...field} />
-                                </FormControl>
-                                <FormMessage />
-                              </FormItem>
-                            )}
-                          />
-
-                          <FormField
-                            control={form.control}
-                            name="ctaText"
-                            render={({ field }) => (
-                              <FormItem>
-                                <FormLabel>CTA 텍스트 (선택사항)</FormLabel>
-                                <FormControl>
-                                  <Input placeholder="지금 문의하기" {...field} />
-                                </FormControl>
-                                <FormMessage />
-                              </FormItem>
-                            )}
-                          />
-                        </div>
-
-                        <div className="grid grid-cols-2 gap-4">
-                          <FormField
-                            control={form.control}
-                            name="targetKeywords"
-                            render={({ field }) => (
-                              <FormItem>
-                                <FormLabel>타겟 키워드 (선택사항)</FormLabel>
-                                <FormControl>
-                                  <Input placeholder="스피치, 발표, 면접" {...field} />
-                                </FormControl>
-                                <FormMessage />
-                              </FormItem>
-                            )}
-                          />
-
-                          <FormField
-                            control={form.control}
-                            name="tone"
-                            render={({ field }) => (
-                              <FormItem>
-                                <FormLabel>톤앤매너</FormLabel>
-                                <Select onValueChange={field.onChange} value={field.value}>
-                                  <FormControl>
-                                    <SelectTrigger>
-                                      <SelectValue placeholder="톤 선택" />
-                                    </SelectTrigger>
-                                  </FormControl>
-                                  <SelectContent>
-                                    <SelectItem value="professional">전문적이고 신뢰감 있는</SelectItem>
-                                    <SelectItem value="friendly">친근하고 따뜻한</SelectItem>
-                                    <SelectItem value="urgent">긴급하고 임팩트 있는</SelectItem>
-                                    <SelectItem value="informative">정보성 위주</SelectItem>
-                                  </SelectContent>
-                                </Select>
-                                <FormMessage />
-                              </FormItem>
-                            )}
-                          />
-                        </div>
-
-                        <Button
-                          type="submit"
-                          className="w-full"
-                          disabled={generateAdMutation.isPending}
+          <div className="flex-1 flex">
+            {/* 캔버스 */}
+            <div className="flex-1 p-8 flex items-center justify-center">
+              <div className="relative">
+                <div 
+                  ref={canvasRef}
+                  className="relative border border-gray-300 dark:border-gray-600 shadow-lg bg-white overflow-hidden"
+                  style={{
+                    width: canvasSize.width,
+                    height: canvasSize.height,
+                    backgroundColor,
+                    backgroundImage: backgroundImage ? `url(${backgroundImage})` : undefined,
+                    backgroundSize: 'cover',
+                    backgroundPosition: 'center'
+                  }}
+                >
+                  {elements.map((element) => (
+                    <div
+                      key={element.id}
+                      className={`absolute cursor-pointer border-2 transition-all ${
+                        selectedElement === element.id 
+                          ? 'border-blue-500 bg-blue-50 bg-opacity-20' 
+                          : 'border-transparent hover:border-gray-300'
+                      }`}
+                      style={{
+                        left: element.x,
+                        top: element.y,
+                        width: element.width,
+                        height: element.height,
+                        transform: element.rotation ? `rotate(${element.rotation}deg)` : undefined
+                      }}
+                      onClick={() => handleElementClick(element.id)}
+                    >
+                      {element.type === "text" && (
+                        <div
+                          className="w-full h-full flex items-center justify-center p-1 overflow-hidden"
+                          style={{
+                            color: element.fontColor,
+                            fontSize: element.fontSize,
+                            fontFamily: element.fontFamily,
+                            fontWeight: element.fontWeight,
+                            textAlign: element.textAlign as any,
+                          }}
                         >
-                          {generateAdMutation.isPending ? (
-                            <>
-                              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                              생성 중...
-                            </>
-                          ) : (
-                            <>
-                              <Sparkles className="mr-2 h-4 w-4" />
-                              광고 소재 생성
-                            </>
-                          )}
-                        </Button>
-                      </form>
-                    </Form>
-                  </CardContent>
-                </Card>
-                {adResult ? (
-                  <div className="space-y-6">
-                    {/* Preview Card */}
-                    <Card>
-                      <CardHeader>
-                        <CardTitle className="flex items-center">
-                          <FileText className="mr-2" />
-                          광고 미리보기
-                        </CardTitle>
-                      </CardHeader>
-                      <CardContent>
-                        <div className="bg-slate-50 rounded-lg p-4 mb-4">
-                          <pre className="whitespace-pre-wrap text-sm">{adResult.preview}</pre>
+                          {element.content}
                         </div>
-                        <Button onClick={() => copyToClipboard(adResult.preview)}>
-                          <Copy className="mr-2 h-4 w-4" />
-                          전체 복사
-                        </Button>
-                      </CardContent>
-                    </Card>
-
-                    {/* Individual Components */}
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      <Card>
-                        <CardHeader>
-                          <CardTitle>텍스트 요소</CardTitle>
-                        </CardHeader>
-                        <CardContent className="space-y-4">
-                          <div>
-                            <label className="text-sm font-medium text-slate-600">헤드라인</label>
-                            <div className="bg-slate-50 rounded p-3 mt-1 flex items-center justify-between">
-                              <span className="text-sm">{adResult.textContent.headline}</span>
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                onClick={() => copyToClipboard(adResult.textContent.headline)}
-                              >
-                                <Copy className="h-3 w-3" />
-                              </Button>
-                            </div>
-                          </div>
-
-                          {adResult.textContent.title && (
-                            <div>
-                              <label className="text-sm font-medium text-slate-600">제목</label>
-                              <div className="bg-slate-50 rounded p-3 mt-1 flex items-center justify-between">
-                                <span className="text-sm">{adResult.textContent.title}</span>
-                                <Button
-                                  size="sm"
-                                  variant="ghost"
-                                  onClick={() => copyToClipboard(adResult.textContent.title)}
-                                >
-                                  <Copy className="h-3 w-3" />
-                                </Button>
-                              </div>
-                            </div>
-                          )}
-
-                          <div>
-                            <label className="text-sm font-medium text-slate-600">본문</label>
-                            <div className="bg-slate-50 rounded p-3 mt-1 flex items-start justify-between">
-                              <span className="text-sm flex-1">{adResult.textContent.bodyText}</span>
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                onClick={() => copyToClipboard(adResult.textContent.bodyText)}
-                              >
-                                <Copy className="h-3 w-3" />
-                              </Button>
-                            </div>
-                          </div>
-
-                          <div>
-                            <label className="text-sm font-medium text-slate-600">CTA</label>
-                            <div className="bg-slate-50 rounded p-3 mt-1 flex items-center justify-between">
-                              <span className="text-sm">{adResult.textContent.ctaText}</span>
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                onClick={() => copyToClipboard(adResult.textContent.ctaText)}
-                              >
-                                <Copy className="h-3 w-3" />
-                              </Button>
-                            </div>
-                          </div>
-
-                          <div>
-                            <label className="text-sm font-medium text-slate-600">해시태그</label>
-                            <div className="flex flex-wrap gap-1 mt-2">
-                              {adResult.textContent.hashtags.map((hashtag, index) => (
-                                <Badge key={index} variant="secondary" className="cursor-pointer"
-                                       onClick={() => copyToClipboard(hashtag)}>
-                                  {hashtag}
-                                </Badge>
-                              ))}
-                            </div>
-                          </div>
-                        </CardContent>
-                      </Card>
-
-                      {adResult.imageUrl && (
-                        <Card>
-                          <CardHeader>
-                            <CardTitle className="flex items-center">
-                              <Image className="mr-2" />
-                              생성된 이미지
-                            </CardTitle>
-                          </CardHeader>
-                          <CardContent>
-                            <div className="space-y-4">
-                              <img
-                                src={adResult.imageUrl}
-                                alt="Generated advertisement"
-                                className="w-full rounded-lg border"
-                              />
-                              <Button
-                                onClick={() => window.open(adResult.imageUrl, '_blank')}
-                                className="w-full"
-                              >
-                                <Download className="mr-2 h-4 w-4" />
-                                이미지 다운로드
-                              </Button>
-                            </div>
-                          </CardContent>
-                        </Card>
+                      )}
+                      {element.type === "image" && (
+                        <img
+                          src={element.content}
+                          alt="Element"
+                          className="w-full h-full object-cover"
+                        />
                       )}
                     </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* 우측 속성 패널 */}
+            <div className="w-72 bg-white dark:bg-gray-800 border-l border-gray-200 dark:border-gray-700">
+              <div className="p-4 border-b border-gray-200 dark:border-gray-700">
+                <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
+                  속성 편집
+                </h3>
+              </div>
+              
+              <ScrollArea className="h-full p-4">
+                {selectedElementData ? (
+                  <div className="space-y-4">
+                    <div>
+                      <label className="block text-sm font-medium mb-2 text-gray-700 dark:text-gray-300">
+                        내용
+                      </label>
+                      <Textarea
+                        value={selectedElementData.content}
+                        onChange={(e) => updateElement(selectedElement!, { content: e.target.value })}
+                        rows={3}
+                      />
+                    </div>
+
+                    {selectedElementData.type === "text" && (
+                      <>
+                        <div className="grid grid-cols-2 gap-2">
+                          <div>
+                            <label className="block text-sm font-medium mb-1 text-gray-700 dark:text-gray-300">
+                              폰트 크기
+                            </label>
+                            <Input
+                              type="number"
+                              value={selectedElementData.fontSize || 16}
+                              onChange={(e) => updateElement(selectedElement!, { fontSize: parseInt(e.target.value) })}
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-sm font-medium mb-1 text-gray-700 dark:text-gray-300">
+                              색상
+                            </label>
+                            <Input
+                              type="color"
+                              value={selectedElementData.fontColor || "#000000"}
+                              onChange={(e) => updateElement(selectedElement!, { fontColor: e.target.value })}
+                            />
+                          </div>
+                        </div>
+
+                        <div>
+                          <label className="block text-sm font-medium mb-1 text-gray-700 dark:text-gray-300">
+                            폰트 굵기
+                          </label>
+                          <select
+                            value={selectedElementData.fontWeight || "normal"}
+                            onChange={(e) => updateElement(selectedElement!, { fontWeight: e.target.value })}
+                            className="w-full p-2 border rounded-md"
+                          >
+                            <option value="normal">보통</option>
+                            <option value="bold">굵게</option>
+                            <option value="lighter">가늘게</option>
+                          </select>
+                        </div>
+
+                        <div>
+                          <label className="block text-sm font-medium mb-1 text-gray-700 dark:text-gray-300">
+                            정렬
+                          </label>
+                          <select
+                            value={selectedElementData.textAlign || "left"}
+                            onChange={(e) => updateElement(selectedElement!, { textAlign: e.target.value })}
+                            className="w-full p-2 border rounded-md"
+                          >
+                            <option value="left">왼쪽</option>
+                            <option value="center">가운데</option>
+                            <option value="right">오른쪽</option>
+                          </select>
+                        </div>
+                      </>
+                    )}
+
+                    <div className="grid grid-cols-2 gap-2">
+                      <div>
+                        <label className="block text-sm font-medium mb-1 text-gray-700 dark:text-gray-300">
+                          X 위치
+                        </label>
+                        <Input
+                          type="number"
+                          value={selectedElementData.x}
+                          onChange={(e) => updateElement(selectedElement!, { x: parseInt(e.target.value) })}
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-sm font-medium mb-1 text-gray-700 dark:text-gray-300">
+                          Y 위치
+                        </label>
+                        <Input
+                          type="number"
+                          value={selectedElementData.y}
+                          onChange={(e) => updateElement(selectedElement!, { y: parseInt(e.target.value) })}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2">
+                      <div>
+                        <label className="block text-sm font-medium mb-1 text-gray-700 dark:text-gray-300">
+                          너비
+                        </label>
+                        <Input
+                          type="number"
+                          value={selectedElementData.width}
+                          onChange={(e) => updateElement(selectedElement!, { width: parseInt(e.target.value) })}
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-sm font-medium mb-1 text-gray-700 dark:text-gray-300">
+                          높이
+                        </label>
+                        <Input
+                          type="number"
+                          value={selectedElementData.height}
+                          onChange={(e) => updateElement(selectedElement!, { height: parseInt(e.target.value) })}
+                        />
+                      </div>
+                    </div>
+
+                    <Button
+                      variant="destructive"
+                      size="sm"
+                      onClick={() => deleteElement(selectedElement!)}
+                      className="w-full"
+                    >
+                      <Trash2 className="h-4 w-4 mr-1" />
+                      삭제
+                    </Button>
                   </div>
-                ) : null}
+                ) : (
+                  <div className="text-center py-8 text-gray-500">
+                    <ImageIcon className="h-12 w-12 mx-auto mb-4 opacity-50" />
+                    <p>요소를 선택하면<br />속성을 편집할 수 있습니다</p>
+                  </div>
+                )}
+
+                {/* 배경 설정 */}
+                <div className="mt-6 pt-6 border-t border-gray-200 dark:border-gray-700">
+                  <h4 className="text-sm font-medium mb-3 text-gray-700 dark:text-gray-300">배경 설정</h4>
+                  <div>
+                    <label className="block text-sm font-medium mb-1 text-gray-700 dark:text-gray-300">
+                      배경색
+                    </label>
+                    <Input
+                      type="color"
+                      value={backgroundColor}
+                      onChange={(e) => setBackgroundColor(e.target.value)}
+                    />
+                  </div>
+                </div>
+              </ScrollArea>
             </div>
           </div>
         </div>

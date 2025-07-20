@@ -33,16 +33,18 @@ Preferred communication style: Simple, everyday language.
 ## Key Components
 
 ### AI Content Generation
-- **OpenAI Integration**: GPT-4o model for content generation
+- **Gemini Integration**: Google Gemini 2.5 Flash model for content generation
 - **Auto-fill Feature**: AI-powered form completion based on keywords
 - **Column Generation**: Structured content creation with SEO optimization
+- **Ad Command Processing**: AI-powered modification of advertising elements through natural language commands
 - **Korean Language Support**: Specialized prompts for Korean content
 
 ### Content Management
 - **Business Profile Management**: Separate tab for managing business information that can be reused across services
 - **Content Extractor**: AI-powered content idea extraction from single query commands
 - **Column Generator**: Main feature for creating SEO-optimized articles
-- **Keyword Analysis**: Real-time keyword density and optimization tracking
+- **Keyword Analysis**: Real-time keyword density and optimization tracking with forbidden keyword filtering
+- **Ad Creator**: Template-based web editor for creating advertising materials with AI command processing
 - **PDF Upload**: File processing capability for content extraction
 
 ### User Interface
@@ -101,5 +103,15 @@ Preferred communication style: Simple, everyday language.
 - **Migration Strategy**: Drizzle migrations for schema updates
 - **Environment Configuration**: PostgreSQL connection via DATABASE_URL
 - **Development Storage**: In-memory implementation for rapid prototyping
+
+## Recent Changes: Latest modifications
+
+- **2024-07-20**: Completely redesigned Ad Creator from static generation to template-based web editor
+  - Added 3 default templates (Instagram 1:1, Instagram 9:16, A4 flyer) 
+  - Implemented drag-and-drop canvas editing with real-time preview
+  - Added AI command processing for natural language element modification
+  - Integrated image upload for background customization
+  - Added text editing with font size, color, weight, and alignment controls
+  - Implemented project saving and loading functionality
 
 The application follows a modular architecture with clear separation between client and server code, shared type definitions, and a comprehensive UI component system. The focus on Korean content generation and SEO optimization makes it specialized for the Korean market while maintaining scalability for additional features.

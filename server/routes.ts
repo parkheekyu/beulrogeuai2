@@ -408,6 +408,118 @@ ${validatedData.businessProfile?.differentiators || '차별화된 방법'}으로
     }
   });
 
+  // Ad creator AI command endpoint
+  app.post("/api/ads/ai-command", async (req, res) => {
+    try {
+      const { command, elements, backgroundColor, backgroundImage } = req.body;
+      
+      if (!command || typeof command !== 'string') {
+        return res.status(400).json({ message: "AI 명령어를 입력해주세요" });
+      }
+
+      console.log(`AI 명령어 처리: ${command}`);
+
+      // AI 명령어를 처리하여 광고 요소 수정
+      try {
+        const { processAdCommand } = await import("./services/gemini");
+        const result = await processAdCommand({
+          command: command.trim(),
+          currentElements: elements,
+          backgroundColor,
+          backgroundImage
+        });
+        
+        res.json(result);
+      } catch (aiError) {
+        console.log('AI 명령어 처리 실패, 기본 동작 수행:', aiError);
+        
+        // 간단한 명령어 처리 로직
+        let updatedElements = [...elements];
+        let updatedBackgroundColor = backgroundColor;
+        
+        if (command.includes('빨간색') || command.includes('레드')) {
+          if (command.includes('배경')) {
+            updatedBackgroundColor = '#ef4444';
+          } else {
+            updatedElements = updatedElements.map(el => 
+              el.type === 'text' ? { ...el, fontColor: '#ef4444' } : el
+            );
+          }
+        } else if (command.includes('파란색') || command.includes('블루')) {
+          if (command.includes('배경')) {
+            updatedBackgroundColor = '#3b82f6';
+          } else {
+            updatedElements = updatedElements.map(el => 
+              el.type === 'text' ? { ...el, fontColor: '#3b82f6' } : el
+            );
+          }
+        } else if (command.includes('크게') && command.includes('폰트')) {
+          updatedElements = updatedElements.map(el => 
+            el.type === 'text' ? { ...el, fontSize: (el.fontSize || 16) + 4 } : el
+          );
+        } else if (command.includes('작게') && command.includes('폰트')) {
+          updatedElements = updatedElements.map(el => 
+            el.type === 'text' ? { ...el, fontSize: Math.max(8, (el.fontSize || 16) - 4) } : el
+          );
+        }
+        
+        const result = {
+          elements: updatedElements,
+          backgroundColor: updatedBackgroundColor,
+          backgroundImage
+        };
+        
+        res.json(result);
+      }
+    } catch (error) {
+      console.error('AI 명령어 처리 오류:', error);
+      res.status(500).json({ 
+        message: error instanceof Error ? error.message : "AI 명령어 처리 중 오류가 발생했습니다" 
+      });
+    }
+  });
+
+  // Ad creation save endpoint
+  app.post("/api/ads/save", async (req, res) => {
+    try {
+      const { title, elements, backgroundColor, backgroundImage, templateId } = req.body;
+      
+      if (!title || !elements) {
+        return res.status(400).json({ message: "제목과 요소를 모두 입력해주세요" });
+      }
+
+      // Save to storage
+      const savedAd = await storage.createAdCreation({
+        title,
+        elements,
+        backgroundColor: backgroundColor || "#ffffff",
+        backgroundImage,
+        templateId
+      });
+
+      res.json({
+        id: savedAd.id,
+        message: "광고 소재가 저장되었습니다."
+      });
+    } catch (error) {
+      console.error('광고 소재 저장 오류:', error);
+      res.status(500).json({ 
+        message: error instanceof Error ? error.message : "광고 소재 저장 중 오류가 발생했습니다" 
+      });
+    }
+  });
+
+  // Get saved ads
+  app.get("/api/ads", async (req, res) => {
+    try {
+      const ads = await storage.getUserAdCreations(1); // 임시로 user id 1 사용
+      res.json(ads);
+    } catch (error) {
+      console.error('광고 목록 조회 오류:', error);
+      res.status(500).json({ message: "광고 목록을 가져오는 중 오류가 발생했습니다" });
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }
