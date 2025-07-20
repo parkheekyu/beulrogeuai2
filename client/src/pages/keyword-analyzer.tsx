@@ -108,8 +108,8 @@ export default function KeywordAnalyzer() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
-      <div className="container mx-auto p-6 space-y-8">
+    <div className="flex-1 bg-gray-50 dark:bg-gray-900 overflow-auto">
+      <div className="container mx-auto p-6 space-y-8 max-w-6xl">
         <div className="text-center space-y-2">
           <h1 className="text-3xl font-bold text-gray-900 dark:text-white">
             키워드 분석기
@@ -309,79 +309,97 @@ export default function KeywordAnalyzer() {
             )}
 
             {/* 분석된 블로그 글 목록 */}
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <FileText className="h-5 w-5" />
-                  분석된 블로그 글 ({analysisResult?.blog_contents?.length || 0}개)
-                </CardTitle>
-                <CardDescription>
-                  키워드 분석에 사용된 네이버 블로그 글들입니다
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                {!analysisResult?.blog_contents || analysisResult.blog_contents.length === 0 ? (
-                  <div className="text-center py-8 text-gray-500">
-                    분석을 실행하면 블로그 내용이 여기에 표시됩니다.
-                  </div>
-                ) : (
+            {analysisResult && (
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <FileText className="h-5 w-5" />
+                    분석된 블로그 글 ({analysisResult?.blog_contents?.length || 0}개)
+                  </CardTitle>
+                  <CardDescription>
+                    키워드 분석에 사용된 네이버 블로그 글들입니다
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
                   <div className="space-y-6">
-                    {analysisResult.blog_contents.map((blog, index) => (
-                      <div
-                        key={blog.url || index}
-                        className="p-6 bg-white dark:bg-gray-900 rounded-lg border border-gray-200 dark:border-gray-700 shadow-sm hover:shadow-md transition-shadow"
-                      >
-                        <div className="flex items-start justify-between mb-3">
-                          <div className="flex items-center gap-3">
-                            <Badge variant="secondary" className="bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200">
-                              블로그 {index + 1}
-                            </Badge>
-                            <span className="text-sm text-gray-500 bg-gray-100 dark:bg-gray-800 px-2 py-1 rounded-full">
-                              {blog.length?.toLocaleString() || 0}자
-                            </span>
-                          </div>
-                          <a
-                            href={blog.url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300 text-sm font-medium transition-colors"
-                          >
-                            원본 보기 →
-                          </a>
-                        </div>
-                        <h4 className="font-semibold text-gray-900 dark:text-white mb-3 text-base leading-tight">
-                          {blog.title || "제목 없음"}
-                        </h4>
-                        <div className="bg-gray-50 dark:bg-gray-800 p-4 rounded-md border-l-4 border-blue-500">
-                          <p className="text-sm text-gray-700 dark:text-gray-300 leading-relaxed">
-                            {blog.content && blog.content.length > 400 
-                              ? blog.content.substring(0, 400) + "..." 
-                              : blog.content || "내용 없음"}
-                          </p>
-                          {blog.content && blog.content.length > 400 && (
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              className="mt-2 p-0 h-auto text-blue-600 dark:text-blue-400"
-                              onClick={() => {
-                                navigator.clipboard.writeText(blog.content);
-                                toast({
-                                  title: "복사 완료",
-                                  description: "블로그 전체 내용이 클립보드에 복사되었습니다.",
-                                });
-                              }}
+                    {analysisResult.blog_contents && analysisResult.blog_contents.length > 0 ? (
+                      analysisResult.blog_contents.map((blog, index) => (
+                        <div
+                          key={blog.url || index}
+                          className="p-6 bg-white dark:bg-gray-900 rounded-lg border border-gray-200 dark:border-gray-700 shadow-sm hover:shadow-md transition-shadow"
+                        >
+                          <div className="flex items-start justify-between mb-3">
+                            <div className="flex items-center gap-3">
+                              <Badge variant="secondary" className="bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200">
+                                블로그 {index + 1}
+                              </Badge>
+                              <span className="text-sm text-gray-500 bg-gray-100 dark:bg-gray-800 px-2 py-1 rounded-full">
+                                {blog.length?.toLocaleString() || 0}자
+                              </span>
+                            </div>
+                            <a
+                              href={blog.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300 text-sm font-medium transition-colors"
                             >
-                              <Copy className="h-4 w-4 mr-1" />
-                              전체 내용 복사
-                            </Button>
-                          )}
+                              원본 보기 →
+                            </a>
+                          </div>
+                          <h4 className="font-semibold text-gray-900 dark:text-white mb-3 text-base leading-tight">
+                            {blog.title || "제목 없음"}
+                          </h4>
+                          <div className="bg-gray-50 dark:bg-gray-800 p-4 rounded-md border-l-4 border-blue-500">
+                            <p className="text-sm text-gray-700 dark:text-gray-300 leading-relaxed whitespace-pre-wrap">
+                              {blog.content && blog.content.length > 500 
+                                ? blog.content.substring(0, 500) + "..." 
+                                : blog.content || "내용 없음"}
+                            </p>
+                            <div className="mt-3 flex gap-2">
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => {
+                                  navigator.clipboard.writeText(blog.content || "");
+                                  toast({
+                                    title: "복사 완료",
+                                    description: "블로그 전체 내용이 클립보드에 복사되었습니다.",
+                                  });
+                                }}
+                              >
+                                <Copy className="h-4 w-4 mr-1" />
+                                전체 내용 복사
+                              </Button>
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => {
+                                  const preview = blog.content && blog.content.length > 500 
+                                    ? blog.content.substring(0, 500) + "..." 
+                                    : blog.content || "";
+                                  navigator.clipboard.writeText(preview);
+                                  toast({
+                                    title: "복사 완료",
+                                    description: "미리보기 내용이 클립보드에 복사되었습니다.",
+                                  });
+                                }}
+                              >
+                                <Copy className="h-4 w-4 mr-1" />
+                                미리보기 복사
+                              </Button>
+                            </div>
+                          </div>
                         </div>
+                      ))
+                    ) : (
+                      <div className="text-center py-8 text-gray-500">
+                        분석을 실행하면 블로그 내용이 여기에 표시됩니다.
                       </div>
-                    ))}
+                    )}
                   </div>
-                )}
-              </CardContent>
-            </Card>
+                </CardContent>
+              </Card>
+            )}
 
             {/* 오류 메시지 */}
             {analysisResult.error && (
