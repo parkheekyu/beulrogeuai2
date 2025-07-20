@@ -192,6 +192,86 @@ export default function AdCreator() {
           textAlign: "left"
         }
       ]
+    },
+    {
+      id: 4,
+      name: "학원 강의 홍보 - 세미나형",
+      category: "학원",
+      platform: "instagram",
+      format: "1:1",
+      backgroundColor: "#ffffff",
+      elements: [
+        {
+          id: "top-background",
+          type: "text",
+          content: "",
+          x: 0,
+          y: 0,
+          width: 400,
+          height: 120,
+          fontSize: 16,
+          fontColor: "#000000",
+          fontFamily: "Arial",
+          fontWeight: "normal",
+          textAlign: "center"
+        },
+        {
+          id: "top-copy",
+          type: "text",
+          content: "불법 에어비앤비 80% 삭제\n합법 숙소는 지금이 기회입니다",
+          x: 20,
+          y: 20,
+          width: 360,
+          height: 100,
+          fontSize: 20,
+          fontColor: "#ffffff",
+          fontFamily: "Arial",
+          fontWeight: "bold",
+          textAlign: "center"
+        },
+        {
+          id: "main-image",
+          type: "image",
+          content: "", // 빈 이미지로 시작
+          x: 20,
+          y: 130,
+          width: 360,
+          height: 200,
+          fontSize: 16,
+          fontColor: "#000000",
+          fontFamily: "Arial",
+          fontWeight: "normal",
+          textAlign: "center"
+        },
+        {
+          id: "cta-background",
+          type: "text",
+          content: "",
+          x: 0,
+          y: 340,
+          width: 400,
+          height: 60,
+          fontSize: 16,
+          fontColor: "#ff6600",
+          fontFamily: "Arial",
+          fontWeight: "normal",
+          textAlign: "center"
+        },
+        {
+          id: "cta-button",
+          type: "text",
+          content: "[○월 강의] 에어비앤비 무료 강의 ⟩",
+          x: 20,
+          y: 350,
+          width: 360,
+          height: 40,
+          fontSize: 16,
+          fontColor: "#ffffff",
+          fontFamily: "Arial",
+          fontWeight: "bold",
+          textAlign: "center"
+        }
+      ]
     }
   ];
 
@@ -227,6 +307,24 @@ export default function AdCreator() {
       fontFamily: "Arial",
       fontWeight: "normal",
       textAlign: "left"
+    };
+    setElements(prev => [...prev, newElement]);
+  };
+
+  const addImageElement = () => {
+    const newElement: AdElement = {
+      id: `image_${Date.now()}`,
+      type: "image",
+      content: "", // 빈 이미지로 시작
+      x: 100,
+      y: 100,
+      width: 200,
+      height: 150,
+      fontSize: 16,
+      fontColor: "#000000",
+      fontFamily: "Arial",
+      fontWeight: "normal",
+      textAlign: "center"
     };
     setElements(prev => [...prev, newElement]);
   };
@@ -369,7 +467,7 @@ export default function AdCreator() {
                         backgroundPosition: 'center'
                       }}
                     >
-                      {template.elements.slice(0, 2).map((element) => (
+                      {template.elements.slice(0, 3).map((element) => (
                         <div
                           key={element.id}
                           className="absolute text-xs font-medium overflow-hidden"
@@ -382,10 +480,17 @@ export default function AdCreator() {
                             fontSize: `${(element.fontSize || 16) / 4}px`,
                             textAlign: element.textAlign as any,
                             fontWeight: element.fontWeight,
-                            fontFamily: element.fontFamily
+                            fontFamily: element.fontFamily,
+                            backgroundColor: element.type === 'image' ? '#e5e7eb' : 
+                              element.id.includes('background') ? 
+                                (element.id.includes('top') ? '#000000' : 
+                                 element.id.includes('cta') ? '#ff6600' : 'transparent') : 'transparent',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center'
                           }}
                         >
-                          {element.content}
+                          {element.type === 'image' ? '이미지 영역' : element.content}
                         </div>
                       ))}
                     </div>
@@ -411,6 +516,10 @@ export default function AdCreator() {
                 <Button onClick={addTextElement} size="sm">
                   <Type className="h-4 w-4 mr-1" />
                   텍스트 추가
+                </Button>
+                <Button onClick={addImageElement} size="sm">
+                  <ImageIcon className="h-4 w-4 mr-1" />
+                  이미지 추가
                 </Button>
                 <Button onClick={() => fileInputRef.current?.click()} size="sm">
                   <Upload className="h-4 w-4 mr-1" />
@@ -503,17 +612,30 @@ export default function AdCreator() {
                             fontFamily: element.fontFamily,
                             fontWeight: element.fontWeight,
                             textAlign: element.textAlign as any,
+                            backgroundColor: element.id.includes('background') ? 
+                              (element.id.includes('top') ? '#000000' : 
+                               element.id.includes('cta') ? '#ff6600' : 'transparent') : 'transparent',
+                            whiteSpace: 'pre-line'
                           }}
                         >
                           {element.content}
                         </div>
                       )}
                       {element.type === "image" && (
-                        <img
-                          src={element.content}
-                          alt="Element"
-                          className="w-full h-full object-cover"
-                        />
+                        <div className="w-full h-full flex items-center justify-center bg-gray-100 dark:bg-gray-700 border-2 border-dashed border-gray-300 dark:border-gray-600">
+                          {element.content ? (
+                            <img
+                              src={element.content}
+                              alt="Element"
+                              className="w-full h-full object-cover"
+                            />
+                          ) : (
+                            <div className="text-center text-gray-500 dark:text-gray-400">
+                              <ImageIcon className="h-8 w-8 mx-auto mb-2" />
+                              <p className="text-xs">이미지를 업로드하세요</p>
+                            </div>
+                          )}
+                        </div>
                       )}
                     </div>
                   ))}
@@ -534,13 +656,39 @@ export default function AdCreator() {
                   <div className="space-y-4">
                     <div>
                       <label className="block text-sm font-medium mb-2 text-gray-700 dark:text-gray-300">
-                        내용
+                        {selectedElementData.type === "text" ? "텍스트 내용" : "이미지 URL"}
                       </label>
-                      <Textarea
-                        value={selectedElementData.content}
-                        onChange={(e) => updateElement(selectedElement!, { content: e.target.value })}
-                        rows={3}
-                      />
+                      {selectedElementData.type === "text" ? (
+                        <Textarea
+                          value={selectedElementData.content}
+                          onChange={(e) => updateElement(selectedElement!, { content: e.target.value })}
+                          rows={3}
+                        />
+                      ) : (
+                        <div className="space-y-2">
+                          <Input
+                            type="text"
+                            placeholder="이미지 URL을 입력하거나 파일을 업로드하세요"
+                            value={selectedElementData.content}
+                            onChange={(e) => updateElement(selectedElement!, { content: e.target.value })}
+                          />
+                          <input
+                            type="file"
+                            accept="image/*"
+                            onChange={(e) => {
+                              const file = e.target.files?.[0];
+                              if (file) {
+                                const reader = new FileReader();
+                                reader.onload = (e) => {
+                                  updateElement(selectedElement!, { content: e.target?.result as string });
+                                };
+                                reader.readAsDataURL(file);
+                              }
+                            }}
+                            className="w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100"
+                          />
+                        </div>
+                      )}
                     </div>
 
                     {selectedElementData.type === "text" && (
