@@ -254,34 +254,40 @@ export default function KeywordAnalyzer() {
                   </CardDescription>
                 </CardHeader>
                 <CardContent>
-                  <div className="space-y-4">
+                  <div className="space-y-6">
                     {analysisResult.blog_contents.map((blog, index) => (
                       <div
                         key={blog.url}
-                        className="p-4 bg-gray-50 dark:bg-gray-800 rounded-lg border"
+                        className="p-6 bg-white dark:bg-gray-900 rounded-lg border border-gray-200 dark:border-gray-700 shadow-sm hover:shadow-md transition-shadow"
                       >
-                        <div className="flex items-start justify-between mb-2">
-                          <div className="flex items-center gap-2">
-                            <Badge variant="outline">블로그 {index + 1}</Badge>
-                            <span className="text-sm text-gray-500">
-                              {blog.length}자
+                        <div className="flex items-start justify-between mb-3">
+                          <div className="flex items-center gap-3">
+                            <Badge variant="secondary" className="bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200">
+                              블로그 {index + 1}
+                            </Badge>
+                            <span className="text-sm text-gray-500 bg-gray-100 dark:bg-gray-800 px-2 py-1 rounded-full">
+                              {blog.length.toLocaleString()}자
                             </span>
                           </div>
                           <a
                             href={blog.url}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="text-blue-600 hover:text-blue-800 text-sm"
+                            className="text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300 text-sm font-medium transition-colors"
                           >
                             원본 보기 →
                           </a>
                         </div>
-                        <h4 className="font-semibold text-gray-900 dark:text-white mb-2">
+                        <h4 className="font-semibold text-gray-900 dark:text-white mb-3 text-base leading-tight">
                           {blog.title}
                         </h4>
-                        <p className="text-sm text-gray-600 dark:text-gray-300 line-clamp-3">
-                          {blog.content}
-                        </p>
+                        <div className="bg-gray-50 dark:bg-gray-800 p-4 rounded-md border-l-4 border-blue-500">
+                          <p className="text-sm text-gray-700 dark:text-gray-300 leading-relaxed">
+                            {blog.content.length > 400 
+                              ? blog.content.substring(0, 400) + "..." 
+                              : blog.content}
+                          </p>
+                        </div>
                       </div>
                     ))}
                   </div>
