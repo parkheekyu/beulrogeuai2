@@ -172,7 +172,7 @@ def analyze_keyword_with_improved_api(keyword):
             blog_contents.append({
                 "url": url,
                 "title": titles[i] if i < len(titles) else f"블로그 {i+1}",
-                "content": content[:500] + ("..." if len(content) > 500 else ""),
+                "content": content,  # 전체 내용 저장
                 "length": len(content)
             })
             
