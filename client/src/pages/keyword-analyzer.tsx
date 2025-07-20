@@ -242,56 +242,61 @@ export default function KeywordAnalyzer() {
             )}
 
             {/* 분석된 블로그 글 목록 */}
-            {console.log("블로그 내용 확인:", analysisResult?.blog_contents)}
-            {analysisResult && analysisResult.blog_contents && analysisResult.blog_contents.length > 0 && (
+            {analysisResult && (
               <Card>
                 <CardHeader>
                   <CardTitle className="flex items-center gap-2">
                     <FileText className="h-5 w-5" />
-                    분석된 블로그 글 ({analysisResult.blog_contents.length}개)
+                    분석된 블로그 글 ({analysisResult.blog_contents?.length || 0}개)
                   </CardTitle>
                   <CardDescription>
                     키워드 분석에 사용된 네이버 블로그 글들입니다
                   </CardDescription>
                 </CardHeader>
                 <CardContent>
-                  <div className="space-y-6">
-                    {analysisResult.blog_contents.map((blog, index) => (
-                      <div
-                        key={blog.url}
-                        className="p-6 bg-white dark:bg-gray-900 rounded-lg border border-gray-200 dark:border-gray-700 shadow-sm hover:shadow-md transition-shadow"
-                      >
-                        <div className="flex items-start justify-between mb-3">
-                          <div className="flex items-center gap-3">
-                            <Badge variant="secondary" className="bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200">
-                              블로그 {index + 1}
-                            </Badge>
-                            <span className="text-sm text-gray-500 bg-gray-100 dark:bg-gray-800 px-2 py-1 rounded-full">
-                              {blog.length.toLocaleString()}자
-                            </span>
+                  {!analysisResult.blog_contents || !Array.isArray(analysisResult.blog_contents) || analysisResult.blog_contents.length === 0 ? (
+                    <div className="text-center py-8 text-gray-500">
+                      블로그 내용을 가져오지 못했습니다.
+                    </div>
+                  ) : (
+                    <div className="space-y-6">
+                      {analysisResult.blog_contents.map((blog, index) => (
+                        <div
+                          key={blog.url || index}
+                          className="p-6 bg-white dark:bg-gray-900 rounded-lg border border-gray-200 dark:border-gray-700 shadow-sm hover:shadow-md transition-shadow"
+                        >
+                          <div className="flex items-start justify-between mb-3">
+                            <div className="flex items-center gap-3">
+                              <Badge variant="secondary" className="bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200">
+                                블로그 {index + 1}
+                              </Badge>
+                              <span className="text-sm text-gray-500 bg-gray-100 dark:bg-gray-800 px-2 py-1 rounded-full">
+                                {blog.length?.toLocaleString() || 0}자
+                              </span>
+                            </div>
+                            <a
+                              href={blog.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300 text-sm font-medium transition-colors"
+                            >
+                              원본 보기 →
+                            </a>
                           </div>
-                          <a
-                            href={blog.url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300 text-sm font-medium transition-colors"
-                          >
-                            원본 보기 →
-                          </a>
+                          <h4 className="font-semibold text-gray-900 dark:text-white mb-3 text-base leading-tight">
+                            {blog.title || "제목 없음"}
+                          </h4>
+                          <div className="bg-gray-50 dark:bg-gray-800 p-4 rounded-md border-l-4 border-blue-500">
+                            <p className="text-sm text-gray-700 dark:text-gray-300 leading-relaxed">
+                              {blog.content && blog.content.length > 400 
+                                ? blog.content.substring(0, 400) + "..." 
+                                : blog.content || "내용 없음"}
+                            </p>
+                          </div>
                         </div>
-                        <h4 className="font-semibold text-gray-900 dark:text-white mb-3 text-base leading-tight">
-                          {blog.title}
-                        </h4>
-                        <div className="bg-gray-50 dark:bg-gray-800 p-4 rounded-md border-l-4 border-blue-500">
-                          <p className="text-sm text-gray-700 dark:text-gray-300 leading-relaxed">
-                            {blog.content.length > 400 
-                              ? blog.content.substring(0, 400) + "..." 
-                              : blog.content}
-                          </p>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
+                      ))}
+                    </div>
+                  )}
                 </CardContent>
               </Card>
             )}
