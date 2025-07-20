@@ -55,6 +55,16 @@ export default function KeywordAnalyzer() {
       return await response.json();
     },
     onSuccess: (data: AnalysisResult) => {
+      console.log("=== 프론트엔드 수신 데이터 ===");
+      console.log("전체 데이터:", data);
+      console.log("blog_contents 타입:", typeof data.blog_contents);
+      console.log("blog_contents 배열 여부:", Array.isArray(data.blog_contents));
+      console.log("blog_contents 길이:", data.blog_contents?.length);
+      if (data.blog_contents) {
+        data.blog_contents.forEach((blog, i) => {
+          console.log(`블로그 ${i+1}:`, blog);
+        });
+      }
       setAnalysisResult(data);
       if (data.error) {
         toast({
