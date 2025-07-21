@@ -220,82 +220,35 @@ def extract_blog_content_web(url):
                         for unwanted in iframe_soup(["script", "style", "nav", "header", "footer", "noscript"]):
                             unwanted.decompose()
                         
-                        # 블로그 본문만 정확히 추출 - 스마트 에디터 본문 영역만
-                        post_content_selectors = [
-                            'div.se-main-container .se-component-content',
-                            'div.se-main-container .se-text',
-                            'div.__se_component_area .se-text',
-                            'div.se-main-container',
-                            'div.__se_component_area',
-                            '#postViewArea .se-text',
-                            '.post_ct .se-text'
-                        ]
+                        # 블로그 본문 전체 추출 - se-main-container에서 완전한 내용 가져오기
+                        main_container = iframe_soup.select_one('div.se-main-container')
+                        if main_container:
+                            # HTML 태그 제거하고 텍스트만 추출
+                            iframe_content = main_container.get_text(separator=' ', strip=True)
+                            # 텍스트 정리
+                            iframe_content = re.sub(r'\s+', ' ', iframe_content)
+                            iframe_content = iframe_content.replace('\u200b', '')
+                            iframe_content = iframe_content.replace('\n', '')
+                            
+                            if len(iframe_content) > 2000:  # 충분한 길이
+                                content = iframe_content
+                                iframe_content_found = True
+                                print(f"iframe se-main-container에서 {len(content)}자 추출 성공", file=sys.stderr)
+                                break
                         
-                        for selector in post_content_selectors:
-                            post_elements = iframe_soup.select(selector)
-                            if post_elements:
-                                # 본문 텍스트만 순서대로 추출
-                                post_texts = []
-                                for elem in post_elements:
-                                    elem_text = elem.get_text(separator=' ', strip=True)
-                                    if elem_text and len(elem_text) > 20:  # 의미있는 텍스트만
-                                        post_texts.append(elem_text)
-                                
-                                if post_texts:
-                                    iframe_content = ' '.join(post_texts)
-                                    # 텍스트 정리
-                                    iframe_content = re.sub(r'\s+', ' ', iframe_content)
-                                    iframe_content = iframe_content.replace('\u200b', '')
-                                    
-                                    # 네비게이션 텍스트 제거
-                                    nav_keywords = ['NAVER 블로그', '블로그 검색', '메뉴 바로가기', '본문 바로가기', 
-                                                  '공감', '댓글', '공유하기', '신고하기', 'URL 복사', '이웃추가',
-                                                  '목록열기', '전체보기', '블로그 메뉴', '프롤로그', '블로그 지도']
-                                    
-                                    for keyword in nav_keywords:
-                                        iframe_content = iframe_content.replace(keyword, '')
-                                    
-                                    # 연속된 공백 정리
-                                    iframe_content = re.sub(r'\s+', ' ', iframe_content).strip()
-                                    
-                                    if len(iframe_content) > 1000:  # 충분한 본문 내용
-                                        content = iframe_content
-                                        iframe_content_found = True
-                                        print(f"iframe 본문 영역에서 {len(content)}자 추출 성공", file=sys.stderr)
-                                        break
-                        
-                        # 위 방법이 실패하면 전체에서 추출하되 더 정교하게 필터링
+                        # 대안: __se_component_area 시도
                         if not iframe_content_found:
-                            body = iframe_soup.find('body')
-                            if body:
-                                # 모든 불필요한 요소들을 완전히 제거
-                                unwanted_selectors = [
-                                    'script', 'style', 'nav', 'header', 'footer', 'aside', 'noscript',
-                                    '.gnb', '.lnb', '.navbar', '.menu', '.sidebar', '.comment', '.reply',
-                                    '.ad', '.advertisement', '.banner', '.popup', '.layer',
-                                    '.navigation', '.breadcrumb', '.paging', '.tag', '.category',
-                                    '.blog_menu', '.blog_gnb', '.blog_lnb'
-                                ]
+                            component_area = iframe_soup.select_one('div.__se_component_area')
+                            if component_area:
+                                iframe_content = component_area.get_text(separator=' ', strip=True)
+                                iframe_content = re.sub(r'\s+', ' ', iframe_content)
+                                iframe_content = iframe_content.replace('\u200b', '')
+                                iframe_content = iframe_content.replace('\n', '')
                                 
-                                for selector in unwanted_selectors:
-                                    for elem in body.select(selector):
-                                        elem.decompose()
-                                
-                                iframe_content = body.get_text(separator=' ', strip=True)
-                                # 텍스트 정리 및 네비게이션 키워드 제거
-                                nav_keywords = ['NAVER 블로그', '블로그 검색', '메뉴 바로가기', '본문 바로가기', 
-                                              '공감', '댓글', '공유하기', '신고하기', 'URL 복사', '이웃추가',
-                                              '목록열기', '전체보기', '블로그 메뉴', '프롤로그', '블로그 지도']
-                                
-                                for keyword in nav_keywords:
-                                    iframe_content = iframe_content.replace(keyword, '')
-                                
-                                iframe_content = re.sub(r'\s+', ' ', iframe_content).strip()
-                                
-                                if len(iframe_content) > len(content):
+                                if len(iframe_content) > 2000:
                                     content = iframe_content
                                     iframe_content_found = True
-                                    print(f"iframe 전체 정리 후 {len(content)}자 추출", file=sys.stderr)
+                                    print(f"iframe component-area에서 {len(content)}자 추출 성공", file=sys.stderr)
                                     break
                         
                         # 대안: 전체 body에서 블로그 포스트 영역만 추출
@@ -345,45 +298,34 @@ def extract_blog_content_web(url):
         except Exception as e:
             print(f"iframe 방식 실패, 기본 방식으로 전환: {e}", file=sys.stderr)
         
-        # 2. 기본 방식으로 본문만 추출
-        if not content or len(content) < 3000:
-            # 블로그 본문 영역만 정확히 추출
-            post_content_selectors = [
-                'div.se-main-container .se-component-content',
-                'div.se-main-container .se-text',
-                'div.__se_component_area .se-text',
-                'div.se-main-container',
-                '#postViewArea .se-text',
-                '.post_ct .se-text'
-            ]
+        # 2. 기본 방식으로 블로그 본문 전체 추출
+        if not content or len(content) < 5000:
+            # se-main-container에서 완전한 블로그 본문 추출
+            main_container = soup.select_one('div.se-main-container')
+            if main_container:
+                # HTML 태그 제거하고 텍스트만 추출
+                basic_content = main_container.get_text(separator=' ', strip=True)
+                # 텍스트 정리
+                basic_content = re.sub(r'\s+', ' ', basic_content)
+                basic_content = basic_content.replace('\u200b', '')
+                basic_content = basic_content.replace('\n', '')
+                
+                if len(basic_content) > len(content):
+                    content = basic_content
+                    print(f"기본 방식 se-main-container에서 {len(content)}자 추출", file=sys.stderr)
             
-            for selector in post_content_selectors:
-                post_elements = soup.select(selector)
-                if post_elements:
-                    # 본문 텍스트만 순서대로 추출
-                    post_texts = []
-                    for elem in post_elements:
-                        elem_text = elem.get_text(separator=' ', strip=True)
-                        if elem_text and len(elem_text) > 20:  # 의미있는 텍스트만
-                            post_texts.append(elem_text)
+            # 대안: __se_component_area 시도
+            if len(content) < 3000:
+                component_area = soup.select_one('div.__se_component_area')
+                if component_area:
+                    basic_content = component_area.get_text(separator=' ', strip=True)
+                    basic_content = re.sub(r'\s+', ' ', basic_content)
+                    basic_content = basic_content.replace('\u200b', '')
+                    basic_content = basic_content.replace('\n', '')
                     
-                    if post_texts:
-                        basic_content = ' '.join(post_texts)
-                        # 네비게이션 텍스트 제거
-                        nav_keywords = ['NAVER 블로그', '블로그 검색', '메뉴 바로가기', '본문 바로가기', 
-                                      '공감', '댓글', '공유하기', '신고하기', 'URL 복사', '이웃추가',
-                                      '목록열기', '전체보기', '블로그 메뉴', '프롤로그', '블로그 지도']
-                        
-                        for keyword in nav_keywords:
-                            basic_content = basic_content.replace(keyword, '')
-                        
-                        # 텍스트 정리
-                        basic_content = re.sub(r'\s+', ' ', basic_content).strip()
-                        
-                        if len(basic_content) > len(content):
-                            content = basic_content
-                            print(f"기본 방식 본문 영역에서 {len(content)}자 추출", file=sys.stderr)
-                            break
+                    if len(basic_content) > len(content):
+                        content = basic_content
+                        print(f"기본 방식 component-area에서 {len(content)}자 추출", file=sys.stderr)
         
         # 3. 구형 블로그 에디터 내용 추출
         if not content:
