@@ -54,10 +54,15 @@ def analyze_keyword_hybrid(keyword):
             print("추출된 블로그가 없습니다", file=sys.stderr)
             return create_empty_result(keyword)
         
-        # 3. 단어 빈도 분석
-        word_frequency = analyze_word_frequency(all_content, keyword)
+        # 3. 단어 빈도 분석 (간단한 형태소 분석)
+        word_frequency = simple_morpheme_analysis(all_content, keyword)
         
-        # 4. 검색 의도 분석
+        # 4. lablog.co.kr 방식의 고급 형태소 쌍 분석
+        print("형태소 쌍 분석 시작...", file=sys.stderr)
+        morpheme_pairs = generate_morpheme_pairs(all_content, keyword)
+        semantic_clusters = analyze_semantic_clusters(morpheme_pairs) if morpheme_pairs else {}
+        
+        # 5. 검색 의도 분석
         search_intent = analyze_search_intent(keyword, word_frequency)
         
         result = {
@@ -65,6 +70,8 @@ def analyze_keyword_hybrid(keyword):
             "blogs_found": len(ordered_blogs),
             "blogs_extracted": len(extracted_blogs),
             "word_frequency": word_frequency,
+            "morpheme_pairs": morpheme_pairs,
+            "semantic_clusters": semantic_clusters,
             "search_intent": search_intent,
             "blog_contents": extracted_blogs,
             "total_words": len(all_content.split())
@@ -462,6 +469,181 @@ def analyze_word_frequency(content, keyword):
     top_words = sorted(weighted_counts.items(), key=lambda x: x[1], reverse=True)[:20]
     
     return [{"word": word, "count": count} for word, count in top_words]
+
+def generate_morpheme_pairs(text, keyword):
+    """lablog.co.kr 방식의 형태소 쌍 분석"""
+    from collections import defaultdict
+    from itertools import combinations
+    
+    # 1단계: 문장별 분리
+    sentences = re.split(r'[.!?]\s*', text)
+    
+    # 2단계: 키워드 추출 및 불용어 제거
+    all_keywords = []
+    sentence_keywords = []
+    
+    stopwords = {
+        '것', '수', '등', '자신', '경우', '때문', '정도', '부분', '생각', '마음', 
+        '이런', '저런', '그런', '이것', '그것', '저것', '여기', '거기', '저기',
+        '이제', '지금', '그래서', '하지만', '그리고', '또한', '따라서', '즉',
+        '통해', '대한', '위해', '관련', '필요', '중요', '가능', '어려운', '많은',
+        '사람', '시간', '방법', '문제', '상황', '결과', '과정', '단계'
+    }
+    
+    for sentence in sentences:
+        # 한글 단어 추출 (2글자 이상)
+        words = re.findall(r'[가-힣]{2,}', sentence)
+        meaningful_words = [w for w in words if len(w) >= 2 and w not in stopwords]
+        
+        if meaningful_words:
+            sentence_keywords.append(meaningful_words)
+            all_keywords.extend(meaningful_words)
+    
+    # 3단계: 단어 빈도 계산 (의미별 가중치 적용)
+    word_freq = Counter()
+    for word in all_keywords:
+        weight = get_semantic_weight_advanced(word)
+        word_freq[word] += weight
+    
+    # 4단계: 문장 내 공기빈도 (co-occurrence) 계산
+    co_occurrence = defaultdict(int)
+    for words_in_sentence in sentence_keywords:
+        # 문장 내 모든 단어 조합 생성
+        for pair in combinations(set(words_in_sentence), 2):
+            sorted_pair = tuple(sorted(pair))
+            co_occurrence[sorted_pair] += 1
+    
+    # 5단계: morphemeList 형식으로 변환
+    morpheme_pairs = []
+    used_words = set()
+    
+    # 빈도 기준으로 정렬
+    sorted_words = sorted(word_freq.items(), key=lambda x: x[1], reverse=True)
+    
+    for keyword1, cnt1 in sorted_words[:10]:  # 상위 10개
+        if keyword1 in used_words:
+            continue
+            
+        # keyword1과 가장 연관성 높은 keyword2 찾기
+        best_pair = None
+        best_cooccur = 0
+        
+        for (word1, word2), cooccur_count in co_occurrence.items():
+            if keyword1 in (word1, word2):
+                other_word = word2 if word1 == keyword1 else word1
+                if other_word not in used_words and cooccur_count > best_cooccur:
+                    best_pair = other_word
+                    best_cooccur = cooccur_count
+        
+        if best_pair and best_pair in word_freq:
+            cnt2 = word_freq[best_pair]
+            morpheme_pairs.append({
+                'keyword1': keyword1,
+                'cnt1': int(cnt1),
+                'keyword2': best_pair, 
+                'cnt2': int(cnt2),
+                'co_occurrence': best_cooccur
+            })
+            used_words.update([keyword1, best_pair])
+        else:
+            # 단일 키워드
+            morpheme_pairs.append({
+                'keyword1': keyword1,
+                'cnt1': int(cnt1),
+                'keyword2': '',
+                'cnt2': 0,
+                'co_occurrence': 0
+            })
+            used_words.add(keyword1)
+    
+    return morpheme_pairs
+
+def simple_morpheme_analysis(text, keyword):
+    """간단한 형태소 분석으로 키워드 빈도 추출"""
+    # 한글 단어만 추출 (2글자 이상)
+    words = re.findall(r'[가-힣]{2,}', text)
+    
+    # 불용어 제거
+    stopwords = {
+        '것', '수', '등', '자신', '경우', '때문', '정도', '부분', '생각', '마음',
+        '이런', '저런', '그런', '이것', '그것', '저것', '여기', '거기', '저기',
+        '이제', '지금', '그래서', '하지만', '그리고', '또한', '따라서', '즉',
+        '통해', '대한', '위해', '관련', '필요', '중요', '가능', '어려운', '많은',
+        '사람', '시간', '방법', '문제', '상황', '결과', '과정', '단계'
+    }
+    
+    # 의미있는 단어만 필터링
+    meaningful_words = [w for w in words if len(w) >= 2 and w not in stopwords]
+    
+    # 빈도 계산
+    word_counts = Counter(meaningful_words)
+    
+    # 상위 20개 반환
+    top_words = sorted(word_counts.items(), key=lambda x: x[1], reverse=True)[:20]
+    return [{"word": word, "count": count} for word, count in top_words]
+
+def get_semantic_weight_advanced(word):
+    """의미적 중요도에 따른 고급 가중치 계산"""
+    # 교육/학습 관련 (높은 가중치)
+    education_patterns = ['학원', '교육', '강의', '수업', '훈련', '코칭', '과정', '커리큘럼', '선생', '강사']
+    
+    # 감정/심리 관련 (최고 가중치)  
+    emotion_patterns = ['불안', '긴장', '자신감', '떨림', '두려움', '스트레스', '공포', '마음', '감정']
+    
+    # 행동/스킬 관련 (중간 가중치)
+    action_patterns = ['발표', '말하기', '스피치', '연습', '훈련', '개선', '향상', '소통', '전달']
+    
+    # 결과/성과 관련 (중간 가중치)
+    result_patterns = ['효과', '변화', '성과', '결과', '합격', '성공', '해결', '극복', '개선']
+    
+    # 면접/취업 관련 (높은 가중치)
+    career_patterns = ['면접', '취업', '입시', '채용', '직장', '회사', '기업', '대학']
+    
+    if any(pattern in word for pattern in emotion_patterns):
+        return 2.0  # 최고 가중치
+    elif any(pattern in word for pattern in education_patterns):
+        return 1.6  
+    elif any(pattern in word for pattern in career_patterns):
+        return 1.5
+    elif any(pattern in word for pattern in action_patterns):
+        return 1.3
+    elif any(pattern in word for pattern in result_patterns):
+        return 1.4
+    else:
+        return 1.0  # 기본 가중치
+
+def analyze_semantic_clusters(morpheme_pairs):
+    """의미적 클러스터 분석"""
+    clusters = {
+        '교육_학습': ['학원', '교육', '강의', '수업', '훈련', '코칭', '과정'],
+        '심리_감정': ['불안', '긴장', '자신감', '떨림', '두려움', '스트레스', '공포'],  
+        '발표_소통': ['발표', '말하기', '스피치', '소통', '전달', '표현', '연설'],
+        '면접_취업': ['면접', '취업', '입시', '채용', '합격', '직장', '회사'],
+        '효과_성과': ['효과', '변화', '성과', '결과', '성공', '해결', '극복', '개선']
+    }
+    
+    cluster_analysis = {}
+    total_count = sum(item['cnt1'] + item['cnt2'] for item in morpheme_pairs)
+    
+    for cluster_name, keywords in clusters.items():
+        cluster_items = []
+        cluster_count = 0
+        
+        for item in morpheme_pairs:
+            if (any(kw in item['keyword1'] for kw in keywords) or 
+                any(kw in item['keyword2'] for kw in keywords)):
+                cluster_items.append(item)
+                cluster_count += item['cnt1'] + item['cnt2']
+        
+        if cluster_items:
+            cluster_analysis[cluster_name] = {
+                'items': cluster_items,
+                'total_count': cluster_count,
+                'dominance_percent': round((cluster_count / total_count) * 100, 1) if total_count > 0 else 0,
+                'top_keywords': [item['keyword1'] for item in cluster_items[:3]]
+            }
+    
+    return cluster_analysis
 
 def analyze_search_intent(keyword, word_frequency):
     """사용자의 진짜 검색 동기 분석 - 왜 이 키워드를 검색했을까?"""

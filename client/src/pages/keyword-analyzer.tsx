@@ -413,6 +413,114 @@ export default function KeywordAnalyzer() {
               </Card>
             )}
 
+            {/* 형태소 쌍 분석 결과 */}
+            {analysisResult?.morpheme_pairs && analysisResult.morpheme_pairs.length > 0 && (
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <TrendingUp className="h-5 w-5" />
+                    형태소 쌍 분석 (lablog.co.kr 방식)
+                  </CardTitle>
+                  <CardDescription>
+                    키워드 간 연관성과 공기빈도(co-occurrence)를 분석한 결과입니다
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-3">
+                    {analysisResult.morpheme_pairs.map((pair, index) => (
+                      <div
+                        key={`${pair.keyword1}-${pair.keyword2}-${index}`}
+                        className="flex items-center justify-between p-4 bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-blue-900/20 dark:to-indigo-900/20 rounded-lg border"
+                      >
+                        <div className="flex items-center gap-6">
+                          <div className="flex items-center justify-center w-8 h-8 rounded-full bg-blue-100 dark:bg-blue-800 text-blue-600 dark:text-blue-300 font-bold text-sm">
+                            {index + 1}
+                          </div>
+                          <div className="flex items-center gap-3">
+                            <div className="text-center">
+                              <div className="font-bold text-gray-900 dark:text-white text-lg">
+                                {pair.keyword1}
+                              </div>
+                              <Badge variant="secondary" className="text-xs mt-1">
+                                {pair.cnt1}회
+                              </Badge>
+                            </div>
+                            {pair.keyword2 && (
+                              <>
+                                <div className="text-gray-400">↔</div>
+                                <div className="text-center">
+                                  <div className="font-semibold text-gray-800 dark:text-gray-200 text-lg">
+                                    {pair.keyword2}
+                                  </div>
+                                  <Badge variant="outline" className="text-xs mt-1">
+                                    {pair.cnt2}회
+                                  </Badge>
+                                </div>
+                              </>
+                            )}
+                          </div>
+                        </div>
+                        {pair.co_occurrence > 0 && (
+                          <div className="text-right">
+                            <div className="text-sm text-gray-500">공기빈도</div>
+                            <Badge variant="default" className="bg-green-100 text-green-800 dark:bg-green-800 dark:text-green-200">
+                              {pair.co_occurrence}회
+                            </Badge>
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+
+            {/* 의미적 클러스터 분석 */}
+            {analysisResult?.semantic_clusters && Object.keys(analysisResult.semantic_clusters).length > 0 && (
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <TrendingUp className="h-5 w-5" />
+                    의미적 클러스터 분석
+                  </CardTitle>
+                  <CardDescription>
+                    키워드들을 의미별로 그룹화하여 콘텐츠의 주제적 특성을 분석한 결과입니다
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {Object.entries(analysisResult.semantic_clusters).map(([clusterName, cluster]) => (
+                      <div
+                        key={clusterName}
+                        className="p-4 border rounded-lg bg-gradient-to-br from-gray-50 to-gray-100 dark:from-gray-800 dark:to-gray-700"
+                      >
+                        <div className="flex items-center justify-between mb-3">
+                          <h4 className="font-bold text-gray-900 dark:text-white">
+                            {clusterName.replace('_', ' · ')}
+                          </h4>
+                          <Badge variant="default" className="bg-purple-100 text-purple-800 dark:bg-purple-800 dark:text-purple-200">
+                            {cluster.dominance_percent}%
+                          </Badge>
+                        </div>
+                        <div className="mb-3">
+                          <div className="text-sm text-gray-600 dark:text-gray-300">
+                            총 언급: <strong>{cluster.total_count}회</strong>
+                          </div>
+                        </div>
+                        <div className="flex flex-wrap gap-1">
+                          {cluster.top_keywords.slice(0, 5).map((keyword, idx) => (
+                            <Badge key={idx} variant="outline" className="text-xs">
+                              {keyword}
+                            </Badge>
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+
             {/* 분석된 블로그 글 목록 */}
             {analysisResult && (
               <Card>
