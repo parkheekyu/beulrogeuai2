@@ -18,8 +18,8 @@ def get_naver_blogs_from_web_search(keyword, max_results=3):
             'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
         }
         
-        # 네이버 검색 URL 구성
-        encoded_keyword = quote(keyword)
+        # 네이버 검색 URL 구성 (정확한 키워드 매칭을 위해 따옴표 추가)
+        encoded_keyword = quote(f'"{keyword}"')  # 따옴표로 감싸서 정확한 매칭
         search_url = f"https://search.naver.com/search.naver?where=view&sm=tab_jum&query={encoded_keyword}"
         
         print(f"네이버 웹 검색 URL: {search_url}", file=sys.stderr)
@@ -62,7 +62,14 @@ def get_naver_blogs_from_web_search(keyword, max_results=3):
                         
                         title = title_elem.get_text(strip=True) if hasattr(title_elem, 'get_text') else str(title_elem).strip()
                         
-                        if title and len(title) > 3 and '더보기' not in title:  # 의미있는 제목만
+                        # 검색 키워드와 관련성 체크
+                        title_lower = title.lower()
+                        keyword_lower = keyword.lower()
+                        
+                        # 키워드가 제목에 포함되는지 확인 (정확한 매칭)
+                        if (title and len(title) > 3 and '더보기' not in title and 
+                            (keyword_lower in title_lower or 
+                             any(word in title_lower for word in keyword_lower.split() if len(word) > 1))):
                             blog_items.append({
                                 'url': href,
                                 'title': title
