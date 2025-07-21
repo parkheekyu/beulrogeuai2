@@ -106,12 +106,12 @@ Preferred communication style: Simple, everyday language.
 
 ## Recent Changes: Latest modifications
 
-- **2024-07-20**: Completely redesigned Ad Creator from static generation to template-based web editor
-  - Added 3 default templates (Instagram 1:1, Instagram 9:16, A4 flyer) 
-  - Implemented drag-and-drop canvas editing with real-time preview
-  - Added AI command processing for natural language element modification
-  - Integrated image upload for background customization
-  - Added text editing with font size, color, weight, and alignment controls
-  - Implemented project saving and loading functionality
+- **2025-01-21**: Implemented hybrid keyword analysis system combining web scraping and API approaches
+  - Developed hybrid_analyzer.py script combining web scraping accuracy with API stability
+  - Web scraping ensures correct ranking order (1st, 2nd, 3rd position blogs)
+  - Naver API provides stable and complete blog content extraction
+  - Fixed frontend data structure mismatch for word_frequency display
+  - Successfully tested with "발표불안증" keyword showing accurate results
+  - Achieved optimal balance between ranking accuracy and content completeness
 
 The application follows a modular architecture with clear separation between client and server code, shared type definitions, and a comprehensive UI component system. The focus on Korean content generation and SEO optimization makes it specialized for the Korean market while maintaining scalability for additional features.

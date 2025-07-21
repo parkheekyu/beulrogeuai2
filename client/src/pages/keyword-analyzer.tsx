@@ -272,9 +272,9 @@ export default function KeywordAnalyzer() {
                 <CardContent>
                   <ScrollArea className="h-96">
                     <div className="space-y-2">
-                      {analysisResult.word_frequency.map(([word, count], index) => (
+                      {analysisResult.word_frequency.map((item, index) => (
                         <div
-                          key={word}
+                          key={item.word}
                           className="flex items-center justify-between p-4 bg-gradient-to-r from-white to-gray-50 dark:from-gray-800 dark:to-gray-700 rounded-lg border hover:shadow-sm transition-all"
                         >
                           <div className="flex items-center gap-4">
@@ -282,7 +282,7 @@ export default function KeywordAnalyzer() {
                               {index + 1}
                             </div>
                             <span className="text-lg font-semibold text-gray-900 dark:text-white">
-                              {word}
+                              {item.word}
                             </span>
                           </div>
                           <div className="flex items-center gap-4">
@@ -290,12 +290,12 @@ export default function KeywordAnalyzer() {
                               <div
                                 className={`h-2.5 rounded-full ${getFrequencyColor(index)}`}
                                 style={{
-                                  width: `${Math.min(100, (count / Math.max(...analysisResult.word_frequency.map(([,c]) => c))) * 100)}%`
+                                  width: `${Math.min(100, (item.count / Math.max(...analysisResult.word_frequency.map(item => item.count))) * 100)}%`
                                 }}
                               />
                             </div>
                             <Badge variant="outline" className="bg-white dark:bg-gray-800 px-3 py-1 font-bold min-w-16 justify-center">
-                              {count}회
+                              {item.count}회
                             </Badge>
                           </div>
                         </div>
@@ -346,7 +346,7 @@ export default function KeywordAnalyzer() {
                         ];
                         
                         const validWords = analysisResult.word_frequency
-                          .map(([word]) => word)
+                          .map(item => item.word)
                           .filter(word => !forbiddenWords.some(forbidden => word.includes(forbidden)));
                         
                         const wordList = validWords.join(', ');
@@ -368,7 +368,7 @@ export default function KeywordAnalyzer() {
                 <CardContent>
                   <div className="bg-gray-50 dark:bg-gray-800 p-4 rounded-md border">
                     <div className="flex flex-wrap gap-1 text-sm leading-relaxed">
-                      {analysisResult.word_frequency.map(([word], index) => {
+                      {analysisResult.word_frequency.map((item, index) => {
                         const forbiddenWords = [
                           '마약', '총기', '도검', '폭약', '음란물', '점집',
                           '해킹', '개인정보', '이미테이션', '도박',
@@ -395,15 +395,15 @@ export default function KeywordAnalyzer() {
                           '치료경험담', '시술후기', '선정의료기관'
                         ];
                         
-                        const isForbidden = forbiddenWords.some(forbidden => word.includes(forbidden));
+                        const isForbidden = forbiddenWords.some(forbidden => item.word?.includes(forbidden));
                         const isLast = index === analysisResult.word_frequency.length - 1;
                         
                         return (
                           <span
-                            key={word}
+                            key={item.word}
                             className={isForbidden ? "text-red-500 font-medium" : "text-gray-700 dark:text-gray-300"}
                           >
-                            {word}{!isLast && ', '}
+                            {item.word}{!isLast && ', '}
                           </span>
                         );
                       })}
