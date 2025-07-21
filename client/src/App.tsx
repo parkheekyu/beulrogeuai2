@@ -8,7 +8,7 @@ import ColumnGenerator from "@/pages/column-generator";
 import BusinessProfile from "@/pages/business-profile";
 import ContentExtractor from "@/pages/content-extractor";
 import SeoOptimizer from "@/pages/seo-optimizer";
-import AdCreator from "@/pages/ad-creator";
+import CopyGenerator from "@/pages/copy-generator";
 import KeywordAnalyzer from "@/pages/keyword-analyzer";
 import NotFound from "@/pages/not-found";
 
@@ -19,7 +19,7 @@ function Router() {
       <Route path="/business-profile" component={BusinessProfile} />
       <Route path="/content-extractor" component={ContentExtractor} />
       <Route path="/seo-optimizer" component={SeoOptimizer} />
-      <Route path="/ad-creator" component={AdCreator} />
+      <Route path="/copy-generator" component={CopyGenerator} />
       <Route path="/keyword-analyzer" component={KeywordAnalyzer} />
       <Route component={NotFound} />
     </Switch>

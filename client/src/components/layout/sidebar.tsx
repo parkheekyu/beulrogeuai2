@@ -28,10 +28,10 @@ const navigationItems = [
     path: "/seo-optimizer",
   },
   {
-    id: "ad-creator",
-    label: "광고 소재 생성기",
+    id: "copy-generator",
+    label: "카피 생성기",
     icon: Palette,
-    path: "/ad-creator",
+    path: "/copy-generator",
   },
   {
     id: "keyword-analyzer",
