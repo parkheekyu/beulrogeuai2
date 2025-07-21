@@ -188,32 +188,90 @@ def extract_blog_content_web(url):
                     if "네이버 블로그" not in extracted_title:
                         break
         
-        # 내용 추출
-        content_selectors = [
-            "div.se-main-container",
-            "div.se-component-content", 
-            "div.__se_component_area",
-            "div.blog-content",
-            "div.post-content",
-            "div#postViewArea",
-            "div.post_ct",
-            "div.se-text"
-        ]
-        
+        # 블로그 본문 내용 전체 추출 - 더 완전한 방식
         content = ""
-        for selector in content_selectors:
-            elements = soup.select(selector)
-            if elements:
-                content = ' '.join([elem.get_text(strip=True) for elem in elements])
-                break
         
+        # 1. iframe 방식으로 완전한 내용 추출
+        try:
+            import urllib.parse
+            parsed_url = urllib.parse.urlparse(url)
+            query_params = urllib.parse.parse_qs(parsed_url.query)
+            
+            if 'blogId' in query_params and 'logNo' in query_params:
+                blog_id = query_params['blogId'][0]
+                log_no = query_params['logNo'][0]
+                
+                # iframe 전용 URL로 전체 내용 가져오기
+                iframe_url = f"https://blog.naver.com/PostView.naver?blogId={blog_id}&logNo={log_no}&redirect=Dlog&widgetTypeCall=true"
+                
+                iframe_response = requests.get(iframe_url, headers=headers, timeout=15)
+                iframe_response.raise_for_status()
+                
+                iframe_soup = BeautifulSoup(iframe_response.text, 'html.parser')
+                
+                # 스크립트, 스타일 등 불필요한 요소 제거
+                for unwanted in iframe_soup(["script", "style", "nav", "header", "footer", "noscript"]):
+                    unwanted.decompose()
+                
+                # iframe에서 본문 내용 추출
+                iframe_selectors = [
+                    "div.se-main-container",
+                    "div.__se_component_area", 
+                    "div.se-component-content",
+                    "body"
+                ]
+                
+                for selector in iframe_selectors:
+                    elem = iframe_soup.select_one(selector)
+                    if elem:
+                        iframe_content = elem.get_text(separator=' ', strip=True)
+                        if iframe_content and len(iframe_content) > 300:  # 충분한 내용
+                            content = iframe_content
+                            break
+        except Exception as e:
+            print(f"iframe 방식 실패, 기본 방식으로 전환: {e}", file=sys.stderr)
+        
+        # 2. 기본 방식으로 내용 추출
         if not content:
-            # body 전체에서 텍스트 추출
+            # 스마트 에디터 기반 내용 추출
+            se_selectors = [
+                "div.se-main-container",
+                "div.se-component-content", 
+                "div.__se_component_area",
+                "div.se-text"
+            ]
+            
+            for selector in se_selectors:
+                elements = soup.select(selector)
+                if elements:
+                    content = ' '.join([elem.get_text(separator=' ', strip=True) for elem in elements])
+                    if content and len(content) > 100:
+                        break
+        
+        # 3. 구형 블로그 에디터 내용 추출
+        if not content:
+            old_selectors = [
+                "div#postViewArea",
+                "div.post_ct", 
+                "div.blog-content",
+                "div.post-content"
+            ]
+            
+            for selector in old_selectors:
+                elem = soup.select_one(selector)
+                if elem:
+                    content = elem.get_text(separator=' ', strip=True)
+                    if content and len(content) > 100:
+                        break
+        
+        # 4. 최후 수단: body 전체에서 추출
+        if not content:
             body = soup.find('body')
             if body:
-                for script in body(["script", "style"]):
-                    script.decompose()
-                content = body.get_text(strip=True)
+                # 불필요한 요소들 제거
+                for unwanted in body(["script", "style", "nav", "footer", "header", "aside", "noscript"]):
+                    unwanted.decompose()
+                content = body.get_text(separator=' ', strip=True)
         
         # 텍스트 정리
         content = re.sub(r'\s+', ' ', content)
