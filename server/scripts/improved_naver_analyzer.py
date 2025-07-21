@@ -15,9 +15,9 @@ from bs4 import BeautifulSoup
 def get_naver_blogs_with_api(keyword, client_id, client_secret, max_results=3):
     """네이버 검색 API를 사용해서 블로그 URL들을 가져오기"""
     try:
-        # 키워드를 정확히 매칭하기 위해 따옴표 추가하고 정렬을 accuracy로 변경
-        enc_text = urllib.parse.quote(f'"{keyword}"')
-        url = f"https://openapi.naver.com/v1/search/blog?query={enc_text}&display={max_results * 3}&sort=sim"
+        # 키워드 정확도를 높이기 위해 검색 옵션 최적화
+        enc_text = urllib.parse.quote(keyword)
+        url = f"https://openapi.naver.com/v1/search/blog?query={enc_text}&display=100&sort=sim"
         
         print(f"네이버 API 요청 URL: {url}", file=sys.stderr)
         
@@ -38,10 +38,22 @@ def get_naver_blogs_with_api(keyword, client_id, client_secret, max_results=3):
             titles = []
             postdates = []
             
-            for i, item in enumerate(data['items']):
-                # 제목과 설명 로깅
+            # 키워드 완전 일치하는 블로그만 필터링
+            filtered_items = []
+            for item in data['items']:
                 clean_title = re.sub(r'<[^>]*>', '', item['title'])
-                print(f"API 반환 블로그 {i+1}: {clean_title}", file=sys.stderr)
+                clean_description = re.sub(r'<[^>]*>', '', item['description'])
+                
+                # 제목이나 설명에 정확한 키워드가 포함된 블로그만 선택
+                if keyword in clean_title or keyword in clean_description:
+                    filtered_items.append(item)
+            
+            print(f"키워드 '{keyword}' 정확 매칭 블로그: {len(filtered_items)}개", file=sys.stderr)
+            
+            # 필터링된 블로그에서 상위 3개 선택
+            for i, item in enumerate(filtered_items[:max_results]):
+                clean_title = re.sub(r'<[^>]*>', '', item['title'])
+                print(f"선택된 블로그 {i+1}: {clean_title}", file=sys.stderr)
                 
                 if 'blog.naver' in item['link']:
                     # PostView URL로 변환
@@ -64,9 +76,6 @@ def get_naver_blogs_with_api(keyword, client_id, client_secret, max_results=3):
                     title = re.sub(r'<[^>]*>', '', item['title'])
                     titles.append(title)
                     postdates.append(item['postdate'])
-                    
-                    if len(naver_urls) >= max_results:
-                        break
             
             return naver_urls[:max_results], titles[:max_results], postdates[:max_results]
         else:
