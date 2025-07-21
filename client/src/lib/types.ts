@@ -19,6 +19,7 @@ export interface KeywordAnalysis {
 export interface ColumnData {
   mainKeyword: string;
   relatedKeywords: string;
+  searchIntent?: string;
   topic: string;
   title: string;
   subtitles: string[];

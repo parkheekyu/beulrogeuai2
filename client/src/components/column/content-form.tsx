@@ -12,6 +12,7 @@ interface ContentFormProps {
   onChange: (field: keyof ColumnData, value: any) => void;
   onLoadSample: () => void;
   onLoadKeywords: () => void;
+  onLoadSearchIntent: () => void;
 }
 
 const categories = [
@@ -22,7 +23,7 @@ const categories = [
   { value: 'speechTips', label: '스피치학원 팁' }
 ];
 
-export default function ContentForm({ data, onChange, onLoadSample, onLoadKeywords }: ContentFormProps) {
+export default function ContentForm({ data, onChange, onLoadSample, onLoadKeywords, onLoadSearchIntent }: ContentFormProps) {
   const handleSubtitleChange = (index: number, value: string) => {
     const newSubtitles = [...data.subtitles];
     newSubtitles[index] = value;
@@ -73,6 +74,27 @@ export default function ContentForm({ data, onChange, onLoadSample, onLoadKeywor
               value={data.relatedKeywords}
               onChange={(e) => onChange('relatedKeywords', e.target.value)}
               placeholder="스피치, 긴장완화, 발표기법, 자신감, 프레젠테이션"
+              rows={2}
+            />
+          </div>
+
+          {/* Search Intent */}
+          <div>
+            <div className="flex items-center justify-between mb-2">
+              <Label>사용자 검색의도</Label>
+              <Button 
+                variant="ghost" 
+                size="sm" 
+                onClick={onLoadSearchIntent}
+                className="text-xs"
+              >
+                불러오기
+              </Button>
+            </div>
+            <Textarea
+              value={data.searchIntent || ''}
+              onChange={(e) => onChange('searchIntent', e.target.value)}
+              placeholder="발표 불안을 극복하고 자신감 있게 발표하는 방법을 찾고 있음"
               rows={2}
             />
           </div>

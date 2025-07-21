@@ -135,6 +135,68 @@ def extract_blog_content_requests(url):
         print(f"블로그 내용 추출 오류 ({url}): {str(e)}", file=sys.stderr)
         return ""
 
+def analyze_search_intent(keyword, top_keywords):
+    """키워드와 상위 키워드를 바탕으로 검색의도 분석"""
+    try:
+        # 키워드 패턴 기반 검색의도 분석
+        keyword_lower = keyword.lower()
+        top_words = [word for word, count in top_keywords] if top_keywords else []
+        
+        # 교육/학원 관련 의도 패턴
+        education_patterns = {
+            '학원': '학원 선택 및 교육 서비스 비교 의도',
+            '교육': '교육 프로그램 및 학습 방법 탐색 의도',
+            '수업': '수업 방식 및 커리큘럼 정보 탐색 의도',
+            '강의': '강의 내용 및 강사 정보 파악 의도',
+            '과외': '개인 맞춤 교육 서비스 탐색 의도'
+        }
+        
+        # 기술/스킬 관련 의도 패턴
+        skill_patterns = {
+            '스피치': '발표 및 소통 능력 향상을 위한 학습 의도',
+            '발표': '발표 기술 및 자신감 향상 학습 의도',
+            '면접': '면접 준비 및 실전 대응 능력 향상 의도',
+            '보이스': '목소리 훈련 및 발성 교정 학습 의도',
+            '영어': '영어 실력 향상 및 회화 능력 개발 의도'
+        }
+        
+        # 문제해결 관련 의도 패턴
+        problem_patterns = {
+            '불안': '불안감 극복 및 자신감 회복 솔루션 탐색 의도',
+            '긴장': '긴장감 완화 및 안정감 확보 방법 탐색 의도',
+            '극복': '특정 어려움 해결 및 개선 방법 탐색 의도',
+            '해결': '문제 상황 타개 및 실질적 해법 모색 의도'
+        }
+        
+        # 키워드 매칭으로 의도 파악
+        intent = ""
+        for pattern, description in education_patterns.items():
+            if pattern in keyword_lower or any(pattern in word for word in top_words):
+                intent = description
+                break
+                
+        if not intent:
+            for pattern, description in skill_patterns.items():
+                if pattern in keyword_lower or any(pattern in word for word in top_words):
+                    intent = description
+                    break
+                    
+        if not intent:
+            for pattern, description in problem_patterns.items():
+                if pattern in keyword_lower or any(pattern in word for word in top_words):
+                    intent = description
+                    break
+        
+        # 일반적인 정보 탐색 의도로 폴백
+        if not intent:
+            intent = f"'{keyword}' 관련 정보 및 해결방안 탐색을 통한 학습 및 개선 의도"
+            
+        return intent
+        
+    except Exception as e:
+        print(f"검색의도 분석 오류: {str(e)}", file=sys.stderr)
+        return f"'{keyword}' 관련 정보 탐색 의도"
+
 def analyze_keyword_with_improved_api(keyword):
     """개선된 네이버 API 기반 키워드 분석"""
     client_id = os.getenv('NAVER_CLIENT_ID')
@@ -258,11 +320,15 @@ def analyze_keyword_with_improved_api(keyword):
     # 상위 30개 명사형 단어만 선택
     top_words = noun_like_words[:30]
     
+    # 검색의도 분석
+    search_intent = analyze_search_intent(keyword, top_words[:10])
+    
     return {
         "keyword": keyword,
         "blogs_found": len(urls),
         "blogs_extracted": extracted_count,
         "word_frequency": top_words,
+        "search_intent": search_intent,
         "blog_contents": blog_contents,
         "total_words": len(set(filtered_words))
     }
@@ -284,6 +350,7 @@ def fallback_to_existing_method(keyword):
                 "blogs_found": 0,
                 "blogs_extracted": 0,
                 "word_frequency": [],
+                "search_intent": f"'{keyword}' 관련 정보 탐색 의도",
                 "blog_contents": [],
                 "total_words": 0,
                 "error": "키워드 분석에 실패했습니다"
@@ -295,6 +362,7 @@ def fallback_to_existing_method(keyword):
             "blogs_found": 0,
             "blogs_extracted": 0,
             "word_frequency": [],
+            "search_intent": f"'{keyword}' 관련 정보 탐색 의도",
             "blog_contents": [],
             "total_words": 0,
             "error": "키워드 분석에 실패했습니다"

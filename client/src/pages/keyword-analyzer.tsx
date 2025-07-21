@@ -1,10 +1,10 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Loader2, Search, TrendingUp, FileText, BarChart3, Copy } from "lucide-react";
+import { Loader2, Search, TrendingUp, FileText, BarChart3, Copy, Target } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -27,6 +27,7 @@ interface AnalysisResult {
   blogs_found: number;
   blogs_extracted: number;
   word_frequency: [string, number][];
+  search_intent?: string;
   total_words: number;
   blog_contents?: BlogContent[];
   error?: string;
@@ -36,6 +37,32 @@ export default function KeywordAnalyzer() {
   const [keyword, setKeyword] = useState("");
   const [analysisResult, setAnalysisResult] = useState<AnalysisResult | null>(null);
   const { toast } = useToast();
+
+  // 진행상황 복원
+  useEffect(() => {
+    const progressData = localStorage.getItem('keywordAnalyzerProgress');
+    if (progressData) {
+      try {
+        const parsedData = JSON.parse(progressData);
+        setKeyword(parsedData.keyword || '');
+        setAnalysisResult(parsedData.analysisResult || null);
+      } catch (error) {
+        console.error('Error loading progress data:', error);
+      }
+    }
+  }, []);
+
+  // 진행상황 자동 저장
+  useEffect(() => {
+    const saveProgress = setTimeout(() => {
+      localStorage.setItem('keywordAnalyzerProgress', JSON.stringify({
+        keyword,
+        analysisResult
+      }));
+    }, 1000);
+
+    return () => clearTimeout(saveProgress);
+  }, [keyword, analysisResult]);
 
   const analyzeKeywordMutation = useMutation({
     mutationFn: async (searchKeyword: string) => {
@@ -207,6 +234,28 @@ export default function KeywordAnalyzer() {
                 </div>
               </CardContent>
             </Card>
+
+            {/* 검색의도 분석 결과 */}
+            {analysisResult.search_intent && (
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <Target className="h-5 w-5" />
+                    사용자 검색의도
+                  </CardTitle>
+                  <CardDescription>
+                    키워드 분석을 통해 파악한 사용자의 검색 목적과 의도입니다
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <div className="bg-blue-50 dark:bg-blue-900/20 p-4 rounded-lg">
+                    <p className="text-gray-700 dark:text-gray-300 leading-relaxed">
+                      {analysisResult.search_intent}
+                    </p>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
 
             {/* 단어 빈도 분석 */}
             {analysisResult.word_frequency && analysisResult.word_frequency.length > 0 && (

@@ -22,6 +22,7 @@ export default function ColumnGenerator() {
   const [columnData, setColumnData] = useState<ColumnData>({
     mainKeyword: '',
     relatedKeywords: '',
+    searchIntent: '',
     topic: '',
     title: '',
     subtitles: ['', '', ''],
@@ -48,6 +49,7 @@ export default function ColumnGenerator() {
 
   // Load data from localStorage on component mount
   useEffect(() => {
+    // 글감 추출기에서 온 일회성 데이터 먼저 확인
     const savedData = localStorage.getItem('columnData');
     if (savedData) {
       try {
@@ -59,11 +61,32 @@ export default function ColumnGenerator() {
           title: "글감 데이터 로드 완료",
           description: "글감 추출기에서 선택한 데이터가 자동으로 입력되었습니다",
         });
+        return; // 일회성 데이터가 있으면 저장된 진행상황은 무시
       } catch (error) {
         console.error('Error loading column data:', error);
       }
     }
+
+    // 진행상황 복원
+    const progressData = localStorage.getItem('columnGeneratorProgress');
+    if (progressData) {
+      try {
+        const parsedData = JSON.parse(progressData);
+        setColumnData(parsedData);
+      } catch (error) {
+        console.error('Error loading progress data:', error);
+      }
+    }
   }, [toast]);
+
+  // 데이터 변경 시마다 진행상황 자동 저장
+  useEffect(() => {
+    const saveProgress = setTimeout(() => {
+      localStorage.setItem('columnGeneratorProgress', JSON.stringify(columnData));
+    }, 1000); // 1초 디바운스
+
+    return () => clearTimeout(saveProgress);
+  }, [columnData]);
 
   const handleDataChange = (field: keyof ColumnData, value: any) => {
     setColumnData(prev => ({
@@ -141,6 +164,45 @@ export default function ColumnGenerator() {
     }
   };
 
+  const loadSearchIntentFromAnalyzer = () => {
+    // 키워드 분석기에서 저장된 검색의도 불러오기
+    const keywordData = localStorage.getItem('keywordAnalysisResult');
+    if (keywordData) {
+      try {
+        const parsedData = JSON.parse(keywordData);
+        if (parsedData.search_intent) {
+          setColumnData(prev => ({
+            ...prev,
+            searchIntent: parsedData.search_intent
+          }));
+          
+          toast({
+            title: "검색의도 불러오기 완료",
+            description: "키워드 분석기에서 파악한 사용자 검색의도를 불러왔습니다",
+          });
+        } else {
+          toast({
+            title: "검색의도 없음",
+            description: "키워드 분석기에서 검색의도가 파악되지 않았습니다.",
+            variant: "destructive"
+          });
+        }
+      } catch (error) {
+        toast({
+          title: "불러오기 실패",
+          description: "검색의도 데이터를 불러오는데 실패했습니다.",
+          variant: "destructive"
+        });
+      }
+    } else {
+      toast({
+        title: "분석 결과 없음",
+        description: "키워드 분석기에서 분석을 먼저 진행해주세요.",
+        variant: "destructive"
+      });
+    }
+  };
+
   const generateColumn = async () => {
     if (!columnData.mainKeyword || !columnData.title || !columnData.category || !columnData.targetAudience || !columnData.problem) {
       toast({
@@ -182,6 +244,7 @@ export default function ColumnGenerator() {
     setColumnData({
       mainKeyword: '',
       relatedKeywords: '',
+      searchIntent: '',
       topic: '',
       title: '',
       subtitles: ['', '', ''],
@@ -264,6 +327,7 @@ export default function ColumnGenerator() {
                 onChange={handleDataChange}
                 onLoadSample={loadFromContentExtractor}
                 onLoadKeywords={loadKeywordsFromAnalyzer}
+                onLoadSearchIntent={loadSearchIntentFromAnalyzer}
               />
               
               <BusinessProfileForm 

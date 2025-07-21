@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -25,6 +25,38 @@ export default function CopyGenerator() {
   const [generatedCopies, setGeneratedCopies] = useState<CopyResult[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const { toast } = useToast();
+
+  // 진행상황 복원
+  useEffect(() => {
+    const progressData = localStorage.getItem('copyGeneratorProgress');
+    if (progressData) {
+      try {
+        const parsedData = JSON.parse(progressData);
+        setTopic(parsedData.topic || '');
+        setTargetAudience(parsedData.targetAudience || '');
+        setTone(parsedData.tone || '');
+        setAdditionalInfo(parsedData.additionalInfo || '');
+        setGeneratedCopies(parsedData.generatedCopies || []);
+      } catch (error) {
+        console.error('Error loading progress data:', error);
+      }
+    }
+  }, []);
+
+  // 진행상황 자동 저장
+  useEffect(() => {
+    const saveProgress = setTimeout(() => {
+      localStorage.setItem('copyGeneratorProgress', JSON.stringify({
+        topic,
+        targetAudience,
+        tone,
+        additionalInfo,
+        generatedCopies
+      }));
+    }, 1000);
+
+    return () => clearTimeout(saveProgress);
+  }, [topic, targetAudience, tone, additionalInfo, generatedCopies]);
 
   const handleGenerate = async () => {
     if (!topic.trim()) {
