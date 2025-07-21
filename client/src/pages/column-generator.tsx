@@ -8,6 +8,7 @@ import ContentForm from "@/components/column/content-form";
 import BusinessProfileForm from "@/components/column/business-profile-form";
 import PdfUpload from "@/components/column/pdf-upload";
 import QuickActions from "@/components/column/quick-actions";
+import ContentDeveloper from "@/components/column/content-developer";
 
 import GeneratedContent from "@/components/column/generated-content";
 import type { ColumnData, BusinessProfile, KeywordAnalysis, GeneratedColumn } from "@/lib/types";
@@ -44,6 +45,7 @@ export default function ColumnGenerator() {
   });
 
   const [generatedColumn, setGeneratedColumn] = useState<GeneratedColumn | null>(null);
+  const [researchData, setResearchData] = useState<any>(null);
 
   // Load data from localStorage on component mount
   useEffect(() => {
@@ -211,17 +213,16 @@ export default function ColumnGenerator() {
     }
 
     setIsGenerating(true);
-    setCurrentStep(3);
 
     try {
-      const response = await apiRequest("POST", "/api/columns/generate", {
+      const response = await apiRequest("/api/columns/generate", "POST", {
         ...columnData,
-        pdfContent: pdfContent || undefined
+        pdfContent: pdfContent || undefined,
+        researchData: researchData || undefined
       });
 
-      const result: GeneratedColumn = await response.json();
+      const result = response as unknown as GeneratedColumn;
       setGeneratedColumn(result);
-      setKeywordAnalysis(result.keywordAnalysis);
 
       toast({
         title: "칼럼이 성공적으로 생성되었습니다!",
@@ -265,6 +266,7 @@ export default function ColumnGenerator() {
     });
     setGeneratedColumn(null);
     setPdfContent('');
+    setResearchData(null);
 
     toast({
       title: "모든 입력이 초기화되었습니다",
@@ -317,6 +319,11 @@ export default function ColumnGenerator() {
               <BusinessProfileForm 
                 profile={columnData.businessProfile}
                 onChange={handleBusinessProfileChange}
+              />
+
+              <ContentDeveloper 
+                columnData={columnData} 
+                onResearchComplete={setResearchData}
               />
 
               <PdfUpload onContentExtracted={setPdfContent} />

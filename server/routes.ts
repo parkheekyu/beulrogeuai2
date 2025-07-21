@@ -1,7 +1,7 @@
 import type { Express, Request } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { generateAutoFillData, generateColumn, extractContent } from "./services/gemini";
+import { generateAutoFillData, generateColumn, extractContent, researchContent } from "./services/gemini";
 import { generateAdContent } from "./services/openai";
 import { insertColumnSchema } from "@shared/schema";
 import multer from "multer";
@@ -184,7 +184,6 @@ ${validatedData.businessProfile?.differentiators || '차별화된 방법'}으로
       // Save column to storage
       const savedColumn = await storage.createColumn({
         ...validatedData,
-        content: columnContent,
         keywordAnalysis
       });
 
@@ -204,6 +203,33 @@ ${validatedData.businessProfile?.differentiators || '차별화된 방법'}으로
       }
       res.status(500).json({ 
         message: error instanceof Error ? error.message : "칼럼 생성 중 오류가 발생했습니다" 
+      });
+    }
+  });
+
+  // Content research endpoint
+  app.post("/api/research-content", async (req, res) => {
+    try {
+      const { topic, subtitles, targetAudience, problem, category, businessProfile } = req.body;
+      
+      if (!topic || !subtitles || subtitles.length === 0) {
+        return res.status(400).json({ message: "주제와 소제목을 입력해주세요" });
+      }
+
+      const result = await researchContent({
+        topic,
+        subtitles: subtitles.filter((s: string) => s.trim()),
+        targetAudience,
+        problem,
+        category,
+        businessProfile
+      });
+      
+      res.json(result);
+    } catch (error) {
+      console.error('Content research error:', error);
+      res.status(500).json({ 
+        message: error instanceof Error ? error.message : "콘텐츠 조사 중 오류가 발생했습니다" 
       });
     }
   });
@@ -380,7 +406,7 @@ ${validatedData.businessProfile?.differentiators || '차별화된 방법'}으로
             console.error('JSON 파싱 오류:', parseError);
             res.status(500).json({ 
               message: "결과 파싱 중 오류가 발생했습니다",
-              error: parseError.message 
+              error: String(parseError) 
             });
           }
         } else {

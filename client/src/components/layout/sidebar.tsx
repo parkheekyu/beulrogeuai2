@@ -9,12 +9,7 @@ const navigationItems = [
     icon: Building,
     path: "/business-profile",
   },
-  {
-    id: "content-extractor",
-    label: "글감 추출기",
-    icon: PenTool,
-    path: "/content-extractor",
-  },
+
   {
     id: "keyword-analyzer",
     label: "키워드 분석기",

@@ -6,7 +6,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import Sidebar from "@/components/layout/sidebar";
 import ColumnGenerator from "@/pages/column-generator";
 import BusinessProfile from "@/pages/business-profile";
-import ContentExtractor from "@/pages/content-extractor";
+
 import SeoOptimizer from "@/pages/seo-optimizer";
 import CopyGenerator from "@/pages/copy-generator";
 import KeywordAnalyzer from "@/pages/keyword-analyzer";
@@ -17,7 +17,7 @@ function Router() {
     <Switch>
       <Route path="/" component={ColumnGenerator} />
       <Route path="/business-profile" component={BusinessProfile} />
-      <Route path="/content-extractor" component={ContentExtractor} />
+
       <Route path="/seo-optimizer" component={SeoOptimizer} />
       <Route path="/copy-generator" component={CopyGenerator} />
       <Route path="/keyword-analyzer" component={KeywordAnalyzer} />
