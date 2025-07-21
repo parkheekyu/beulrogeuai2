@@ -220,11 +220,13 @@ def extract_blog_content_web(url):
                         for unwanted in iframe_soup(["script", "style", "nav", "header", "footer", "noscript"]):
                             unwanted.decompose()
                         
-                        # 블로그 본문 전체 추출 - 가장 많은 텍스트가 있는 요소 찾기
+                        # 블로그 본문 전체 추출 - 모든 텍스트 요소 결합 방식
                         text_containers = [
                             'div.se-main-container',
                             'div.__se_component_area', 
                             'div.se-component-content',
+                            'div.se-text',
+                            'div.se-component',
                             '#postViewArea',
                             '.post_ct'
                         ]
@@ -232,6 +234,7 @@ def extract_blog_content_web(url):
                         best_content = ""
                         best_length = 0
                         
+                        # 1. 개별 컨테이너에서 가장 긴 텍스트 찾기
                         for container_selector in text_containers:
                             container = iframe_soup.select_one(container_selector)
                             if container:
@@ -248,6 +251,29 @@ def extract_blog_content_web(url):
                                     best_content = container_text
                                     best_length = len(container_text)
                                     print(f"iframe {container_selector}에서 {best_length}자 발견", file=sys.stderr)
+                        
+                        # 2. se-main-container 내부의 모든 텍스트 컴포넌트를 개별 추출 후 결합
+                        main_container = iframe_soup.select_one('div.se-main-container')
+                        if main_container:
+                            # 모든 텍스트 컴포넌트 개별 추출
+                            text_components = main_container.select('div.se-component, div.se-text, p, span')
+                            combined_text_parts = []
+                            
+                            for component in text_components:
+                                component_text = component.get_text(separator=' ', strip=True)
+                                if component_text and len(component_text) > 10:  # 의미있는 텍스트만
+                                    combined_text_parts.append(component_text)
+                            
+                            if combined_text_parts:
+                                combined_text = ' '.join(combined_text_parts)
+                                combined_text = re.sub(r'\s+', ' ', combined_text)
+                                combined_text = combined_text.replace('\u200b', '')
+                                combined_text = combined_text.replace('\n', '')
+                                
+                                if len(combined_text) > best_length:
+                                    best_content = combined_text
+                                    best_length = len(combined_text)
+                                    print(f"iframe 컴포넌트 결합에서 {best_length}자 발견", file=sys.stderr)
                         
                         # 충분히 긴 내용이 있으면 사용
                         if best_length > 1000:
@@ -304,11 +330,13 @@ def extract_blog_content_web(url):
             print(f"iframe 방식 실패, 기본 방식으로 전환: {e}", file=sys.stderr)
         
         # 2. 기본 방식으로 블로그 본문 전체 추출
-        if not content or len(content) < 3000:
+        if not content or len(content) < 5000:
             text_containers = [
                 'div.se-main-container',
                 'div.__se_component_area', 
                 'div.se-component-content',
+                'div.se-text',
+                'div.se-component',
                 '#postViewArea',
                 '.post_ct'
             ]
@@ -316,6 +344,7 @@ def extract_blog_content_web(url):
             best_content = content or ""
             best_length = len(content) if content else 0
             
+            # 1. 개별 컨테이너에서 가장 긴 텍스트 찾기
             for container_selector in text_containers:
                 container = soup.select_one(container_selector)
                 if container:
@@ -332,6 +361,29 @@ def extract_blog_content_web(url):
                         best_content = container_text
                         best_length = len(container_text)
                         print(f"기본 방식 {container_selector}에서 {best_length}자 발견", file=sys.stderr)
+            
+            # 2. se-main-container 내부의 모든 텍스트 컴포넌트를 개별 추출 후 결합
+            main_container = soup.select_one('div.se-main-container')
+            if main_container:
+                # 모든 텍스트 컴포넌트 개별 추출
+                text_components = main_container.select('div.se-component, div.se-text, p, span')
+                combined_text_parts = []
+                
+                for component in text_components:
+                    component_text = component.get_text(separator=' ', strip=True)
+                    if component_text and len(component_text) > 10:  # 의미있는 텍스트만
+                        combined_text_parts.append(component_text)
+                
+                if combined_text_parts:
+                    combined_text = ' '.join(combined_text_parts)
+                    combined_text = re.sub(r'\s+', ' ', combined_text)
+                    combined_text = combined_text.replace('\u200b', '')
+                    combined_text = combined_text.replace('\n', '')
+                    
+                    if len(combined_text) > best_length:
+                        best_content = combined_text
+                        best_length = len(combined_text)
+                        print(f"기본 방식 컴포넌트 결합에서 {best_length}자 발견", file=sys.stderr)
             
             # 최고 품질 내용 사용
             if best_length > len(content or ""):
