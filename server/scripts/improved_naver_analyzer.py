@@ -185,12 +185,78 @@ def analyze_keyword_with_improved_api(keyword):
         print("내용 추출 실패로 기존 방식으로 폴백합니다", file=sys.stderr)
         return fallback_to_existing_method(keyword)
     
-    # 3. 단어 빈도 분석
+    # 3. 단어 빈도 분석 (명사 중심 필터링)
     words = re.findall(r'[가-힣]{2,}', all_text)
-    word_counts = Counter(words)
     
-    # 상위 50개 단어
-    top_words = word_counts.most_common(50)
+    # 제외할 조사, 부사, 어미, 접속사 등
+    exclude_words = {
+        '그리고', '하지만', '그래서', '그런데', '이렇게', '저렇게', '항상', '보통', '아마도', '특히',
+        '조금', '많이', '아주', '정말', '매우', '너무', '상당히', '약간', '어느', '모든', '각각',
+        '때문에', '그래도', '하나', '둘', '셋', '가지', '정도', '쪽으로', '위해서', '따라서',
+        '이런', '저런', '어떤', '이것', '저것', '그것', '여기', '저기', '거기', '어디', '언제',
+        '누구', '무엇', '어떻게', '왜', '얼마나', '처럼', '같이', '처럼', '만큼', '까지',
+        '부터', '에서', '에게', '한테', '께서', '에서', '으로', '로써', '에서', '에게서',
+        '라고', '이라고', '다고', '한다고', '된다고', '라는', '이라는', '다는', '한다는',
+        '입니다', '습니다', '세요', '거나', '거든', '지만', '면서', '으면', '다면',
+        '니다', '어요', '해요', '이요', '예요', '이에요', '네요', '더라', '더니',
+        '하고', '그리고', '또는', '혹은', '그런', '이런', '저런', '어떤', '이번', '다음',
+        '올해', '작년', '내년', '이제', '지금', '오늘', '어제', '내일', '모레', '요즘',
+        '가서', '와서', '해서', '되어', '되는', '하는', '있는', '없는', '좋은', '나쁜',
+        '맞는', '틀린', '새로운', '오래된', '빠른', '느린', '큰', '작은', '높은', '낮은',
+        '만들어', '하기', '되기', '가기', '오기', '보기', '듣기', '말하기', '읽기', '쓰기',
+        '생각', '느낌', '마음', '기분', '감정', '상황', '경우', '때문', '이유', '목적',
+        '결과', '영향', '효과', '작용', '역할', '기능', '특징', '장점', '단점', '문제',
+        '해결', '방법', '방식', '과정', '단계', '절차', '순서', '계획', '준비', '시작',
+        '진행', '완료', '마무리', '종료', '끝나', '마지막', '처음', '시작', '중간', '도중',
+        '동안', '시간', '기간', '순간', '잠깐', '잠시', '곧', '바로', '즉시', '천천히',
+        '빨리', '늦게', '일찍', '제때', '때마침', '갑자기', '서서히', '점점', '차츰', '더욱',
+        '계속', '반복', '다시', '또다시', '재차', '한번', '두번', '여러번', '몇번', '자주',
+        '가끔', '종종', '때로', '이따가', '나중에', '미리', '먼저', '다음에', '끝에',
+        '마침', '드디어', '역시', '물론', '당연히', '확실히', '분명히', '분명', '명확히'
+    }
+    
+    # 제외 단어와 짧은 단어 필터링
+    filtered_words = []
+    for word in words:
+        if (len(word) >= 2 and 
+            word not in exclude_words and 
+            not re.match(r'^[가-힣]*[은는이가을를에서의도로부터까지만]$', word) and  # 조사로 끝나는 단어 제외
+            not re.match(r'^[가-힣]*[하다지다되다같다]$', word) and  # 동사 어간 제외
+            not word.endswith('적으로') and  # 부사형 제외
+            not word.endswith('하게') and
+            not word.endswith('스럽게')):
+            filtered_words.append(word)
+    
+    word_counts = Counter(filtered_words)
+    
+    # 더 엄격한 필터링 - 명사형 단어만 선별
+    noun_like_words = []
+    for word, count in word_counts.most_common(100):
+        # 동사형 패턴 제외
+        if (not word.endswith('다') and 
+            not word.endswith('기') and
+            not word.endswith('며') and
+            not word.endswith('아') and
+            not word.endswith('어') and
+            not word.endswith('여') and
+            not word.endswith('네') and
+            not word.endswith('요') and
+            not word.endswith('죠') and
+            not word.endswith('게') and
+            not word.endswith('지') and
+            not word.endswith('니') and
+            # 일반적인 부사, 형용사 어미 제외
+            not word.endswith('히') and
+            not word.endswith('로') and
+            not word.endswith('게') and
+            not word.endswith('이') and
+            # 핵심 키워드에 집중
+            len(word) >= 2 and
+            count >= 2):  # 최소 2번 이상 나타난 단어만
+            noun_like_words.append((word, count))
+    
+    # 상위 30개 명사형 단어만 선택
+    top_words = noun_like_words[:30]
     
     return {
         "keyword": keyword,
@@ -198,7 +264,7 @@ def analyze_keyword_with_improved_api(keyword):
         "blogs_extracted": extracted_count,
         "word_frequency": top_words,
         "blog_contents": blog_contents,
-        "total_words": len(set(words))
+        "total_words": len(set(filtered_words))
     }
 
 def fallback_to_existing_method(keyword):
