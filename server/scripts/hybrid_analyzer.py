@@ -464,98 +464,150 @@ def analyze_word_frequency(content, keyword):
     return [{"word": word, "count": count} for word, count in top_words]
 
 def analyze_search_intent(keyword, word_frequency):
-    """키워드와 빈도 분석을 통한 검색 의도 심층 분석"""
+    """사용자의 진짜 검색 동기 분석 - 왜 이 키워드를 검색했을까?"""
     if not word_frequency:
-        return f"'{keyword}' 관련 기본 정보를 찾고 있는 것으로 보입니다."
+        return analyze_keyword_psychology(keyword, [])
     
-    # 키워드별 의도 카테고리 분류
-    intent_categories = {
-        "문제해결": ["극복", "해결", "치료", "개선", "방법", "도움", "상담", "지원"],
-        "학습욕구": ["학원", "수업", "강의", "교육", "훈련", "연습", "코칭", "피드백"],
-        "감정관리": ["불안", "긴장", "공포", "두려움", "걱정", "스트레스", "마음"],
-        "성과지향": ["자신감", "성공", "합격", "효과", "변화", "향상", "발전", "성취"],
-        "실용정보": ["면접", "취업", "발표", "말하기", "소통", "표현", "전달"],
-        "체험후기": ["후기", "경험", "느낌", "만족", "추천", "선택", "결정"]
+    # 심리적 동기 기반 의도 분석
+    psychological_drivers = {
+        "절박한_문제해결": {
+            "keywords": ["극복", "해결", "치료", "개선", "방법", "도움", "상담", "지원", "긴급", "빨리"],
+            "motivation": "당장 해결이 필요한 문제가 있어서",
+            "urgency": "high"
+        },
+        "미래_준비": {
+            "keywords": ["면접", "취업", "입시", "승진", "발표", "회의", "프레젠테이션"],
+            "motivation": "다가올 중요한 일을 대비해서",
+            "urgency": "medium"
+        },
+        "자기계발_욕구": {
+            "keywords": ["학원", "수업", "강의", "교육", "훈련", "연습", "코칭", "실력"],
+            "motivation": "더 나은 자신이 되고 싶어서",
+            "urgency": "medium"
+        },
+        "불안_해소": {
+            "keywords": ["불안", "긴장", "공포", "두려움", "걱정", "스트레스", "떨림", "심장"],
+            "motivation": "심리적 고통을 덜고 싶어서",
+            "urgency": "high"
+        },
+        "성과_갈망": {
+            "keywords": ["자신감", "성공", "합격", "효과", "변화", "향상", "발전", "성취"],
+            "motivation": "눈에 보이는 결과를 얻고 싶어서",
+            "urgency": "medium"
+        },
+        "정보_수집": {
+            "keywords": ["후기", "경험", "느낌", "만족", "추천", "선택", "결정", "비교"],
+            "motivation": "신중한 선택을 하기 위해 정보가 필요해서",
+            "urgency": "low"
+        }
     }
     
-    # 각 카테고리별 점수 계산
-    category_scores = {}
+    # 각 심리적 동기별 점수 계산
+    motivation_scores = {}
     total_word_count = sum(item['count'] for item in word_frequency)
     
-    for category, keywords in intent_categories.items():
+    for driver, data in psychological_drivers.items():
         score = 0
         matched_words = []
+        urgency_multiplier = {"high": 1.5, "medium": 1.0, "low": 0.8}[data["urgency"]]
         
         for freq_item in word_frequency:
             word = freq_item['word']
             count = freq_item['count']
             
-            for intent_keyword in keywords:
-                if intent_keyword in word:
-                    score += count
+            for trigger_keyword in data["keywords"]:
+                if trigger_keyword in word:
+                    weighted_score = count * urgency_multiplier
+                    score += weighted_score
                     if word not in matched_words:
                         matched_words.append(word)
                     break
         
         if score > 0:
-            category_scores[category] = {
+            motivation_scores[driver] = {
                 'score': score,
                 'percentage': round((score / total_word_count) * 100, 1),
-                'words': matched_words[:3]  # 상위 3개만
+                'motivation': data["motivation"],
+                'words': matched_words[:2]
             }
     
-    # 가장 높은 점수의 카테고리들 찾기
-    if not category_scores:
-        return f"'{keyword}' 관련 일반적인 정보 탐색 의도로 보입니다."
+    # 키워드 자체에서 오는 심리적 단서 분석
+    keyword_psychology = analyze_keyword_psychology(keyword, word_frequency)
+    
+    # 가장 높은 점수의 동기 찾기
+    if not motivation_scores:
+        return keyword_psychology
     
     # 점수 순으로 정렬
-    sorted_categories = sorted(category_scores.items(), key=lambda x: x[1]['score'], reverse=True)
+    sorted_motivations = sorted(motivation_scores.items(), key=lambda x: x[1]['score'], reverse=True)
+    primary_motivation = sorted_motivations[0]
     
-    # 의도 분석 결과 생성
-    primary_intent = sorted_categories[0]
-    primary_category = primary_intent[0]
-    primary_data = primary_intent[1]
+    driver_name = primary_motivation[0]
+    motivation_data = primary_motivation[1]
     
-    # 검색 의도 텍스트 생성
-    intent_texts = {
-        "문제해결": f"'{keyword}' 문제를 직접 해결하고 싶어하는 적극적 해결 의도",
-        "학습욕구": f"'{keyword}' 관련 체계적 학습을 통한 실력 향상 의도", 
-        "감정관리": f"'{keyword}' 관련 감정적 어려움을 관리하고 싶은 의도",
-        "성과지향": f"'{keyword}' 분야에서 구체적 성과를 얻고자 하는 목표 지향 의도",
-        "실용정보": f"'{keyword}' 관련 실무에 바로 적용 가능한 정보 탐색 의도",
-        "체험후기": f"'{keyword}' 관련 실제 경험담과 후기를 통한 정보 수집 의도"
+    # 실제 검색 동기 텍스트 생성
+    base_motivation = motivation_data["motivation"]
+    evidence_words = motivation_data["words"]
+    
+    # 부가적 동기가 있는지 확인
+    secondary_context = ""
+    if len(sorted_motivations) > 1:
+        secondary = sorted_motivations[1]
+        if secondary[1]["percentage"] > 15:  # 15% 이상일 때
+            secondary_context = f" 또한 {secondary[1]['motivation']}는 마음도 있어 보입니다."
+    
+    # 증거 키워드 추가
+    evidence_text = ""
+    if evidence_words:
+        evidence_text = f" (관련 키워드: {', '.join(evidence_words)})"
+    
+    # 키워드별 특화 분석 추가
+    keyword_specific = get_keyword_specific_insight(keyword, driver_name, evidence_words)
+    
+    return f"'{keyword}'를 검색한 이유: {base_motivation}{secondary_context}{evidence_text}{keyword_specific}"
+
+def analyze_keyword_psychology(keyword, word_frequency):
+    """키워드 자체에서 드러나는 심리적 의도 분석"""
+    
+    # 키워드 패턴별 심리 분석
+    keyword_patterns = {
+        "불안증|공포증|스트레스": "심리적 고통을 겪고 있어서 해결책을 찾는",
+        "학원|교육|수업": "체계적으로 배워서 실력을 늘리고 싶은",
+        "면접|취업|입시": "중요한 관문을 앞두고 성공하고 싶은", 
+        "방법|해결|극복": "구체적인 해결책이 절실한",
+        "후기|추천|비교": "신중하게 선택하려는",
+        "효과|결과|성공": "확실한 변화를 원하는"
     }
     
-    main_intent = intent_texts.get(primary_category, f"'{keyword}' 관련 정보 탐색")
+    import re
+    for pattern, psychology in keyword_patterns.items():
+        if re.search(pattern, keyword):
+            return f"'{keyword}'를 검색한 이유: {psychology} 마음에서 정보를 찾고 있는 것으로 보입니다."
     
-    # 부가 의도 추가 (2순위가 있고 점수가 의미있을 때)
-    additional_info = ""
-    if len(sorted_categories) > 1:
-        secondary_intent = sorted_categories[1]
-        secondary_category = secondary_intent[0]
-        secondary_percentage = secondary_intent[1]['percentage']
-        
-        if secondary_percentage > 10:  # 10% 이상일 때만 언급
-            additional_texts = {
-                "문제해결": "구체적인 해결책 모색",
-                "학습욕구": "체계적 학습 방법 탐색", 
-                "감정관리": "심리적 부담 완화 방법",
-                "성과지향": "실질적 성과 달성",
-                "실용정보": "실무 적용 가능한 정보",
-                "체험후기": "실제 사용자 경험"
-            }
-            
-            secondary_text = additional_texts.get(secondary_category, "부가적 정보")
-            additional_info = f", 동시에 {secondary_text}에도 관심을 보이고 있습니다"
+    return f"'{keyword}' 관련 정보를 찾고 있는 것으로 보입니다."
+
+def get_keyword_specific_insight(keyword, driver_name, evidence_words):
+    """키워드별 특화된 심리적 인사이트"""
     
-    # 핵심 키워드 언급
-    key_words = primary_data['words']
-    if key_words:
-        key_words_text = f" (핵심: {', '.join(key_words[:2])})"
-    else:
-        key_words_text = ""
+    insights = {
+        "발표불안증": {
+            "절박한_문제해결": " 곧 발표할 일이 있거나 발표 때마다 고생하고 있는 상황일 가능성이 높습니다.",
+            "불안_해소": " 발표 상황에서 느끼는 신체적 증상(떨림, 심장박동 등)을 완화하고 싶어합니다.",
+            "미래_준비": " 면접이나 중요한 발표를 앞두고 미리 준비하려는 것 같습니다."
+        },
+        "스피치학원": {
+            "자기계발_욕구": " 말하기 실력을 체계적으로 기르고 싶어합니다.",
+            "정보_수집": " 여러 학원을 비교해보며 신중하게 선택하려고 합니다.",
+            "성과_갈망": " 눈에 보이는 말하기 실력 향상을 기대하고 있습니다."
+        }
+    }
     
-    return main_intent + additional_info + key_words_text
+    # 키워드에 포함된 단어로 매칭
+    for key_pattern, driver_insights in insights.items():
+        if key_pattern in keyword:
+            return driver_insights.get(driver_name, "")
+    
+    return ""
 
 def create_empty_result(keyword):
     """빈 결과 생성"""
