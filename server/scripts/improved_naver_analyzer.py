@@ -70,19 +70,37 @@ def get_naver_blogs_with_api(keyword, client_id, client_secret, max_results=3):
                 if 'blog.naver' in item['link']:
                     # PostView URL로 변환
                     original_url = item['link']
+                    processed_url = original_url
+                    
                     if 'PostView.naver' not in original_url:
                         # URL 패턴 변환
                         if '/PostList.naver' in original_url:
+                            print(f"블로그 {i+1}: PostList URL 스킵", file=sys.stderr)
                             continue
                         
-                        parts = original_url.split('/')
-                        if len(parts) >= 5:
-                            blog_id = parts[3]
-                            log_no = parts[4].split('?')[0]
-                            postview_url = f"https://blog.naver.com/PostView.naver?blogId={blog_id}&logNo={log_no}"
-                            naver_urls.append(postview_url)
-                    else:
-                        naver_urls.append(original_url)
+                        try:
+                            # 다양한 URL 패턴 처리
+                            if 'blog.naver.com/' in original_url:
+                                # 표준 블로그 URL 패턴: https://blog.naver.com/blogId/logNo
+                                parts = original_url.replace('https://blog.naver.com/', '').split('/')
+                                if len(parts) >= 2:
+                                    blog_id = parts[0]
+                                    log_no = parts[1].split('?')[0]
+                                    processed_url = f"https://blog.naver.com/PostView.naver?blogId={blog_id}&logNo={log_no}"
+                                else:
+                                    print(f"블로그 {i+1}: URL 패턴 인식 실패 - {original_url}", file=sys.stderr)
+                                    # URL 변환에 실패해도 원본 URL로 시도
+                                    processed_url = original_url
+                            else:
+                                print(f"블로그 {i+1}: 지원하지 않는 URL 패턴 - {original_url}", file=sys.stderr)
+                                # 원본 URL로 시도
+                                processed_url = original_url
+                        except Exception as e:
+                            print(f"블로그 {i+1}: URL 변환 오류 - {e}", file=sys.stderr)
+                            # 오류가 발생해도 원본 URL로 시도
+                            processed_url = original_url
+                    
+                    naver_urls.append(processed_url)
                     
                     # HTML 태그 제거
                     title = re.sub(r'<[^>]*>', '', item['title'])
