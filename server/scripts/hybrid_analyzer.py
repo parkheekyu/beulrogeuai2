@@ -348,29 +348,118 @@ def clean_html_tags(text):
     return text
 
 def analyze_word_frequency(content, keyword):
-    """한국어 단어 빈도 분석"""
+    """형태소 분석 기반 의미있는 키워드 추출"""
     if not content:
         return []
     
-    # 한글 단어만 추출 (2글자 이상)
-    words = re.findall(r'[가-힣]{2,}', content)
+    # 1. 한글 단어 추출 (2-6글자, 의미단위 고려)
+    words = re.findall(r'[가-힣]{2,6}', content)
     
-    # 불용어 및 키워드 제외
+    # 2. 형태소 패턴 기반 의미있는 단어 필터링
+    meaningful_words = []
+    
+    # 명사형 패턴 (일반명사, 고유명사 등)
+    noun_patterns = [
+        r'.*학원$', r'.*교육$', r'.*수업$', r'.*강의$', r'.*훈련$', r'.*연습$',
+        r'.*방법$', r'.*기술$', r'.*능력$', r'.*실력$', r'.*경험$', r'.*효과$',
+        r'.*과정$', r'.*프로그램$', r'.*커리큘럼$', r'.*코칭$', r'.*피드백$',
+        r'.*면접$', r'.*취업$', r'.*합격$', r'.*성공$', r'.*변화$', r'.*개선$',
+        r'.*극복$', r'.*해결$', r'.*치료$', r'.*상담$', r'.*도움$', r'.*지원$'
+    ]
+    
+    # 상태/감정 형용사 패턴
+    adjective_patterns = [
+        r'.*긴장$', r'.*불안$', r'.*떨림$', r'.*공포$', r'.*두려움$', r'.*걱정$',
+        r'.*자신감$', r'.*확신$', r'.*만족$', r'.*성취$', r'.*발전$', r'.*향상$'
+    ]
+    
+    # 동작 동사 패턴
+    verb_patterns = [
+        r'.*말하기$', r'.*발표$', r'.*소통$', r'.*전달$', r'.*표현$', r'.*설명$',
+        r'.*연설$', r'.*토론$', r'.*대화$', r'.*질문$', r'.*답변$', r'.*응답$'
+    ]
+    
+    all_patterns = noun_patterns + adjective_patterns + verb_patterns
+    
+    for word in words:
+        # 패턴 매칭 또는 일반적인 의미 단어
+        is_meaningful = False
+        
+        # 패턴 확인
+        for pattern in all_patterns:
+            if re.match(pattern, word):
+                is_meaningful = True
+                break
+        
+        # 일반적인 의미 단어 (3글자 이상)
+        if not is_meaningful and len(word) >= 3:
+            # 교육/학습 관련 키워드
+            education_keywords = ['교육', '학습', '강사', '선생', '원장', '직원', '학생', '수강']
+            # 능력/기술 관련 키워드  
+            skill_keywords = ['능력', '기술', '실력', '재능', '역량', '경력', '전문']
+            # 감정/상태 관련 키워드
+            emotion_keywords = ['감정', '기분', '마음', '정신', '심리', '상태', '느낌']
+            
+            all_keywords = education_keywords + skill_keywords + emotion_keywords
+            
+            if any(kw in word for kw in all_keywords):
+                is_meaningful = True
+        
+        if is_meaningful:
+            meaningful_words.append(word)
+    
+    # 3. 불용어 제거 (형태소 분석 원리 적용)
     stop_words = {
-        '그리고', '하지만', '그래서', '그런데', '또한', '따라서', '그러나', '그것', '이것', '저것',
-        '여기서', '그곳에서', '이곳에서', '때문에', '이후에', '이전에', '동안에', '사이에', '위해서',
-        '에서', '에게', '에는', '에도', '에만', '으로', '로서', '에서부터', '까지', '부터',
-        '입니다', '습니다', '있습니다', '없습니다', '됩니다', '합니다', '이다', '아니다', '한다',
-        '네이버', '블로그', '포스팅', '포스트', '게시글', '글쓴이', '작성자', '이번에', '오늘',
-        '관련', '내용', '요즘', '정말', '진짜', '너무', '아주', '매우', '정도', '거의',
-        keyword  # 키워드 자체도 제외
+        # 대명사, 지시어
+        '그것', '이것', '저것', '여기', '거기', '저기', '이곳', '그곳', '저곳',
+        '지금', '오늘', '어제', '내일', '이번', '다음', '요즘', '최근',
+        
+        # 접속사, 부사
+        '그리고', '하지만', '그래서', '그런데', '또한', '따라서', '그러나', '그럼',
+        '정말', '진짜', '너무', '아주', '매우', '꽤', '상당히', '굉장히', '정말로',
+        '조금', '좀', '약간', '살짝', '겨우', '단지', '오직', '단순히',
+        
+        # 어미, 조사 (단독 추출된 경우)
+        '입니다', '습니다', '있습니다', '없습니다', '됩니다', '합니다',
+        '에서', '에게', '에는', '에도', '에만', '으로', '로서', '까지', '부터',
+        
+        # 플랫폼/기술 관련 (분석에 불필요)
+        '네이버', '블로그', '포스팅', '포스트', '게시글', '글쓴이', '작성자',
+        '인스타', '유튜브', '페이스북', '카톡', '카카오', '구글', '다음',
+        
+        # 일반적이고 의미없는 단어
+        '관련', '내용', '정보', '자료', '데이터', '문서', '파일', '링크', '사진', '이미지',
+        '것', '수', '때', '곳', '점', '정도', '경우', '방법', '이유', '문제', '상황',
+        '결과', '시간', '사람', '생각', '과정', '단계', '방식', '종류', '유형',
+        
+        keyword.lower()  # 검색 키워드 자체도 제외
     }
     
-    # 빈도 계산
-    word_counts = Counter(word for word in words if word not in stop_words)
+    # 4. 빈도 계산 (형태소별 가중치 적용)
+    filtered_words = [word for word in meaningful_words if word.lower() not in stop_words and len(word) >= 2]
+    word_counts = Counter(filtered_words)
+    
+    # 5. 의미 가중치 적용
+    weighted_counts = {}
+    for word, count in word_counts.items():
+        weight = 1.0
+        
+        # 교육/훈련 관련 키워드 가중치 증가
+        if any(pattern in word for pattern in ['학원', '교육', '수업', '강의', '훈련', '연습']):
+            weight *= 1.5
+        
+        # 감정/상태 관련 키워드 가중치 증가
+        if any(pattern in word for pattern in ['불안', '긴장', '공포', '두려움', '자신감']):
+            weight *= 1.3
+        
+        # 결과/효과 관련 키워드 가중치 증가
+        if any(pattern in word for pattern in ['극복', '해결', '개선', '향상', '성공', '합격']):
+            weight *= 1.2
+        
+        weighted_counts[word] = int(count * weight)
     
     # 상위 20개 반환
-    top_words = word_counts.most_common(20)
+    top_words = sorted(weighted_counts.items(), key=lambda x: x[1], reverse=True)[:20]
     
     return [{"word": word, "count": count} for word, count in top_words]
 
