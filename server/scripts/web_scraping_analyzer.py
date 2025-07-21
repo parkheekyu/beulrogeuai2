@@ -32,8 +32,9 @@ def get_naver_blogs_from_web_search(keyword, max_results=3):
         # 블로그 검색 결과 찾기
         blog_items = []
         
-        # 다양한 셀렉터로 블로그 결과 찾기
+        # 다양한 셀렉터로 블로그 결과 찾기 (PostView 링크만 우선 검색)
         selectors = [
+            'a[href*="PostView.naver"]',
             'div.total_wrap div.detail_box a[href*="blog.naver"]',
             'li.bx a[href*="blog.naver"]',
             'div.api_subject_bx a[href*="blog.naver"]',
@@ -44,14 +45,24 @@ def get_naver_blogs_from_web_search(keyword, max_results=3):
             elements = soup.select(selector)
             if elements:
                 print(f"발견된 블로그 링크: {len(elements)}개 (셀렉터: {selector})", file=sys.stderr)
-                for elem in elements[:max_results * 2]:  # 여유분 확보
+                for elem in elements[:max_results * 3]:  # 여유분 확보
                     href = elem.get('href')
                     if href and 'blog.naver' in href:
-                        # 제목 추출
-                        title_elem = elem.find('span') or elem
-                        title = title_elem.get_text(strip=True) if title_elem else ""
+                        # PostView 링크가 아닌 경우 스킵
+                        if 'PostView.naver' not in href and selector == 'a[href*="PostView.naver"]':
+                            continue
+                            
+                        # 제목 추출 - 부모 요소에서 찾기
+                        title_elem = elem.find('span') or elem.get_text(strip=True)
+                        if not title_elem:
+                            # 부모 요소에서 제목 찾기
+                            parent = elem.parent
+                            if parent:
+                                title_elem = parent.find('a') or parent
                         
-                        if title and len(title) > 3:  # 의미있는 제목만
+                        title = title_elem.get_text(strip=True) if hasattr(title_elem, 'get_text') else str(title_elem).strip()
+                        
+                        if title and len(title) > 3 and '더보기' not in title:  # 의미있는 제목만
                             blog_items.append({
                                 'url': href,
                                 'title': title
@@ -64,27 +75,28 @@ def get_naver_blogs_from_web_search(keyword, max_results=3):
         
         for item in blog_items:
             url = item['url']
-            # PostView URL로 변환
-            if 'PostView.naver' not in url and 'blog.naver.com' in url:
-                try:
-                    # URL에서 blogId와 logNo 추출
-                    if '/PostList.naver' in url:
-                        continue  # 목록 페이지는 제외
-                    
-                    # 다양한 URL 패턴 처리
-                    if 'blogId=' in url and 'logNo=' in url:
-                        # 이미 쿼리 파라미터 형태
-                        pass
-                    else:
+            
+            # PostView 링크인지 확인
+            if 'PostView.naver' not in url:
+                if 'blog.naver.com' in url:
+                    try:
+                        # URL 파싱하여 PostView로 변환 시도
+                        if '/PostList.naver' in url or url.endswith('.com') or url.count('/') < 4:
+                            continue  # 목록 페이지나 홈페이지는 제외
+                        
                         # 경로 형태에서 추출
-                        parts = url.split('/')
-                        if len(parts) >= 5:
-                            blog_id = parts[3]
-                            log_no = parts[4].split('?')[0]
+                        parts = url.replace('https://blog.naver.com/', '').split('/')
+                        if len(parts) >= 2:
+                            blog_id = parts[0]
+                            log_no = parts[1].split('?')[0]
                             url = f"https://blog.naver.com/PostView.naver?blogId={blog_id}&logNo={log_no}"
-                except Exception as e:
-                    print(f"URL 변환 오류: {url}, {e}", file=sys.stderr)
-                    continue
+                        else:
+                            continue  # 변환 불가능한 URL은 제외
+                    except Exception as e:
+                        print(f"URL 변환 오류: {url}, {e}", file=sys.stderr)
+                        continue
+                else:
+                    continue  # 네이버 블로그가 아닌 URL은 제외
             
             if url not in seen_urls:
                 unique_blogs.append({
