@@ -3,289 +3,402 @@
 
 import sys
 import json
-import urllib.request
-import urllib.parse
+import requests
 import re
 import time
-import os
-import requests
+import urllib.parse
 from collections import Counter
 from bs4 import BeautifulSoup
 
-def get_naver_blogs_from_web_search(keyword, max_results=3):
-    """웹 스크래핑으로 정확한 네이버 검색 순서 파악 (web_scraping_analyzer.py 검증된 방식 완전 복사)"""
+def analyze_keyword_hybrid(keyword):
+    """하이브리드 방식: 웹 스크래핑 순서 + API 본문 + 직접 스크래핑 보완"""
+    print(f"키워드 '{keyword}' 하이브리드 분석 시작...", file=sys.stderr)
+    
     try:
-        # 네이버 뷰 탭 검색 URL (정확한 키워드 매칭)
-        quoted_keyword = urllib.parse.quote('"' + keyword + '"')
-        search_url = f"https://search.naver.com/search.naver?where=view&sm=tab_jum&query={quoted_keyword}"
-        print(f"네이버 웹 검색 URL: {search_url}", file=sys.stderr)
+        # 1. 웹 스크래핑으로 정확한 순서의 상위 3개 블로그 URL 확보
+        ordered_blogs = get_top_3_blog_urls(keyword)
         
-        headers = {
-            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
+        if not ordered_blogs:
+            print("웹 스크래핑에서 블로그를 찾지 못했습니다", file=sys.stderr)
+            return create_empty_result(keyword)
+        
+        # 2. 각 블로그별로 전체 본문 추출
+        extracted_blogs = []
+        all_content = ""
+        
+        for i, blog_url in enumerate(ordered_blogs):
+            print(f"블로그 {i+1} 전체 본문 추출 중...", file=sys.stderr)
+            
+            # 직접 웹 스크래핑으로 전체 본문 추출
+            full_content = scrape_full_blog_content(blog_url['url'])
+            title = blog_url['title']
+            
+            if full_content and len(full_content) > 100:
+                # HTML 태그 완전 제거
+                clean_content = clean_html_tags(full_content)
+                clean_title = clean_html_tags(title)
+                
+                extracted_blogs.append({
+                    'title': clean_title,
+                    'url': blog_url['url'],
+                    'content': clean_content,
+                    'length': len(clean_content)
+                })
+                
+                all_content += " " + clean_content
+                print(f"블로그 {i+1} 추출 완료 (길이: {len(clean_content)}자)", file=sys.stderr)
+            else:
+                print(f"블로그 {i+1} 내용 추출 실패", file=sys.stderr)
+        
+        if not extracted_blogs:
+            print("추출된 블로그가 없습니다", file=sys.stderr)
+            return create_empty_result(keyword)
+        
+        # 3. 단어 빈도 분석
+        word_frequency = analyze_word_frequency(all_content, keyword)
+        
+        # 4. 검색 의도 분석
+        search_intent = analyze_search_intent(keyword, word_frequency)
+        
+        result = {
+            "keyword": keyword,
+            "blogs_found": len(ordered_blogs),
+            "blogs_extracted": len(extracted_blogs),
+            "word_frequency": word_frequency,
+            "search_intent": search_intent,
+            "blog_contents": extracted_blogs,
+            "total_words": len(all_content.split())
         }
         
-        response = requests.get(search_url, headers=headers, timeout=10)
+        print(f"하이브리드 분석 완료: {len(extracted_blogs)}개 추출", file=sys.stderr)
+        return result
+        
+    except Exception as e:
+        print(f"분석 오류: {str(e)}", file=sys.stderr)
+        return create_empty_result(keyword)
+
+def get_top_3_blog_urls(keyword):
+    """웹 스크래핑으로 상위 3개 블로그 URL과 제목 확보"""
+    try:
+        # 네이버 뷰 탭 검색 (정확한 키워드)
+        quoted_keyword = urllib.parse.quote(f'"{keyword}"')
+        search_url = f"https://search.naver.com/search.naver?where=view&sm=tab_jum&query={quoted_keyword}"
+        print(f"웹 스크래핑 URL: {search_url}", file=sys.stderr)
+        
+        headers = {
+            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+            'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8',
+            'Accept-Language': 'ko-KR,ko;q=0.8,en-US;q=0.5,en;q=0.3',
+            'Accept-Encoding': 'gzip, deflate',
+            'Connection': 'keep-alive'
+        }
+        
+        response = requests.get(search_url, headers=headers, timeout=15)
         response.raise_for_status()
         
         soup = BeautifulSoup(response.text, 'html.parser')
         
-        # web_scraping_analyzer.py와 동일한 로직
         blog_items = []
         
-        # 여러 셀렉터 시도 (검증된 방식)
-        selectors = [
-            'li.bx',           # 기본 셀렉터
-            'div.total_wrap',  # 대안 셀렉터 1  
-            'li.total'         # 대안 셀렉터 2
+        # 다양한 셀렉터로 검색 결과 추출 시도
+        result_selectors = [
+            'li.bx',
+            'div.total_wrap',
+            'li.total',
+            'div.api_subject_bx',
+            'div.total_group'
         ]
         
-        for selector in selectors:
+        for selector in result_selectors:
             results = soup.select(selector)
             print(f"셀렉터 '{selector}': {len(results)}개 결과", file=sys.stderr)
             
             if results:
                 for result in results:
-                    # 모든 링크 찾기
-                    links = result.find_all('a', href=True)
+                    # 제목과 링크 추출
+                    title_elem = result.select_one('a.title_link, a.api_txt_lines, dt a, h3 a, .total_tit a')
                     
-                    for link in links:
-                        href = link.get('href', '')
+                    if not title_elem:
+                        # 더 넓은 범위에서 링크 찾기
+                        links = result.find_all('a', href=True)
+                        for link in links:
+                            href = link.get('href', '')
+                            if 'blog.naver.com' in href and 'PostView' in href:
+                                title_elem = link
+                                break
+                    
+                    if title_elem:
+                        href = title_elem.get('href', '')
+                        title = title_elem.get_text(strip=True)
                         
-                        # 네이버 블로그 링크만 처리
-                        if 'blog.naver.com' in href:
-                            # 제목 추출
-                            title = link.get_text(strip=True)
+                        # 네이버 블로그 PostView 링크인지 확인
+                        if ('blog.naver.com' in href and 
+                            title and len(title) > 5 and
+                            '...' not in title and 
+                            '더보기' not in title):
                             
-                            # 제목이 없으면 링크 텍스트 사용
-                            if not title:
-                                title = link.get_text(strip=True)
+                            # 제목에 키워드가 포함되어 있는지 확인
+                            title_lower = title.lower()
+                            keyword_lower = keyword.lower()
                             
-                            # 제목에서 HTML 태그 제거
-                            title = re.sub(r'<[^>]*>', '', title)
-                            
-                            # 검색 키워드와 관련성 체크
-                            if (title and len(title) > 3 and '더보기' not in title and
-                                '...' not in title and title != '네이버 블로그'):
+                            if (keyword_lower in title_lower or 
+                                any(word in title_lower for word in keyword_lower.split() if len(word) > 1)):
                                 
-                                title_lower = title.lower()
-                                keyword_lower = keyword.lower()
-                                
-                                # 키워드가 제목에 포함되는지 확인
-                                if (keyword_lower in title_lower or 
-                                    any(word in title_lower for word in keyword_lower.split() if len(word) > 1)):
+                                # PostView URL로 변환
+                                postview_url = ensure_postview_url(href)
+                                if postview_url:
                                     blog_items.append({
-                                        'url': href,
-                                        'title': title
+                                        'url': postview_url,
+                                        'title': title,
+                                        'rank': len(blog_items) + 1
                                     })
                                     
-                                    # 3개 이상 찾으면 충분
-                                    if len(blog_items) >= max_results * 2:
+                                    print(f"발견: {len(blog_items)}위 - {title}", file=sys.stderr)
+                                    
+                                    if len(blog_items) >= 3:  # 상위 3개만
                                         break
-                        
-                        # 3개 이상 찾으면 충분
-                        if len(blog_items) >= max_results * 2:
-                            break
                     
-                    # 3개 이상 찾으면 충분
-                    if len(blog_items) >= max_results * 2:
+                    if len(blog_items) >= 3:
                         break
                 
-                # 블로그 결과를 찾았으면 다른 셀렉터는 시도하지 않음
                 if blog_items:
                     break
         
-        # 중복 제거 및 상위 결과 선택
-        unique_blogs = []
-        seen_urls = set()
-        
-        for item in blog_items:
-            url = item['url']
-            
-            # PostView 링크인지 확인
-            if 'PostView.naver' not in url:
-                if 'blog.naver.com' in url:
-                    try:
-                        # URL 파싱하여 PostView로 변환 시도
-                        if '/PostList.naver' in url or url.endswith('.com') or url.count('/') < 4:
-                            continue  # 목록 페이지나 홈페이지는 제외
-                        
-                        # 경로 형태에서 추출
-                        parts = url.replace('https://blog.naver.com/', '').split('/')
-                        if len(parts) >= 2:
-                            blog_id = parts[0]
-                            log_no = parts[1].split('?')[0]
-                            url = f"https://blog.naver.com/PostView.naver?blogId={blog_id}&logNo={log_no}"
-                        else:
-                            continue  # 변환 불가능한 URL은 제외
-                    except Exception as e:
-                        print(f"URL 변환 오류: {url}, {e}", file=sys.stderr)
-                        continue
-                else:
-                    continue  # 네이버 블로그가 아닌 URL은 제외
-            
-            if url not in seen_urls:
-                unique_blogs.append({
-                    'url': url,
-                    'title': item['title']
-                })
-                seen_urls.add(url)
-        
-        # 상위 3개만 선택
-        selected_blogs = unique_blogs[:max_results]
-        print(f"최종 선택된 블로그: {len(selected_blogs)}개", file=sys.stderr)
-        for i, blog in enumerate(selected_blogs):
-            print(f"  {i+1}위: {blog['title']}", file=sys.stderr)
-        
-        return selected_blogs
+        print(f"웹 스크래핑으로 {len(blog_items)}개 블로그 확보", file=sys.stderr)
+        return blog_items[:3]  # 상위 3개만 반환
         
     except Exception as e:
         print(f"웹 스크래핑 오류: {str(e)}", file=sys.stderr)
         return []
 
-def get_blog_content_with_api(url, client_id, client_secret):
-    """네이버 API로 블로그 본문 가져오기"""
+def ensure_postview_url(url):
+    """URL을 PostView 형태로 변환"""
     try:
-        print(f"API로 블로그 본문 추출 중: {url}", file=sys.stderr)
+        if 'PostView.naver' in url:
+            return url
         
-        # URL에서 blogId와 logNo 추출
-        parsed_url = urllib.parse.urlparse(url)
-        query_params = urllib.parse.parse_qs(parsed_url.query)
+        if 'blog.naver.com' in url:
+            # 일반 블로그 URL에서 PostView 형태 추출
+            if url.count('/') >= 4:
+                parts = url.replace('https://blog.naver.com/', '').split('/')
+                if len(parts) >= 2:
+                    blog_id = parts[0]
+                    log_no = parts[1].split('?')[0]
+                    return f"https://blog.naver.com/PostView.naver?blogId={blog_id}&logNo={log_no}"
         
-        if 'blogId' in query_params and 'logNo' in query_params:
-            blog_id = query_params['blogId'][0]
-            log_no = query_params['logNo'][0]
-            
-            # 블로그 API로 상세 내용 가져오기
-            enc_text = urllib.parse.quote(f'site:blog.naver.com/{blog_id}/{log_no}')
-            api_url = f"https://openapi.naver.com/v1/search/blog?query={enc_text}&display=1&start=1"
-            
-            request = urllib.request.Request(api_url)
-            request.add_header("X-Naver-Client-Id", client_id)
-            request.add_header("X-Naver-Client-Secret", client_secret)
-            
-            response = urllib.request.urlopen(request)
-            rescode = response.getcode()
-            
-            if rescode == 200:
-                response_body = response.read()
-                data = json.loads(response_body.decode('utf-8'))
-                
-                if data.get('items'):
-                    item = data['items'][0]
-                    
-                    # API에서 제공하는 완전한 본문 내용
-                    content = item.get('description', '')
-                    title = re.sub(r'<[^>]*>', '', item.get('title', ''))
-                    
-                    # HTML 태그 제거
-                    content = re.sub(r'<[^>]*>', '', content)
-                    content = content.replace('&quot;', '"').replace('&amp;', '&').replace('&lt;', '<').replace('&gt;', '>')
-                    
-                    print(f"API로 {len(content)}자 본문 추출 성공", file=sys.stderr)
-                    
-                    return {
-                        'title': title,
-                        'content': content
-                    }
+        return url  # 변환 실패시 원본 반환
+    except:
+        return url
+
+def scrape_full_blog_content(url):
+    """블로그에서 전체 본문 내용 추출"""
+    try:
+        headers = {
+            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+            'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8',
+            'Accept-Language': 'ko-KR,ko;q=0.8,en-US;q=0.5,en;q=0.3',
+            'Referer': 'https://search.naver.com/'
+        }
         
-        return {'title': '', 'content': ''}
+        print(f"스크래핑 시도: {url}", file=sys.stderr)
+        
+        response = requests.get(url, headers=headers, timeout=20)
+        response.raise_for_status()
+        
+        soup = BeautifulSoup(response.text, 'html.parser')
+        
+        # 1. 스마트에디터 3.0 (최신)
+        se_main = soup.select_one('div.se-main-container')
+        if se_main:
+            content = extract_smarteditor_content(se_main)
+            if content and len(content) > 200:
+                print(f"스마트에디터 3.0 추출: {len(content)}자", file=sys.stderr)
+                return content
+        
+        # 2. 스마트에디터 2.0
+        se_text_elements = soup.select('div.se-text, div.se-text-paragraph')
+        if se_text_elements:
+            all_text = []
+            for elem in se_text_elements:
+                text = elem.get_text(separator=' ', strip=True)
+                if text and len(text) > 20:
+                    all_text.append(text)
+            
+            if all_text:
+                content = ' '.join(all_text)
+                content = re.sub(r'\s+', ' ', content).strip()
+                if len(content) > 200:
+                    print(f"스마트에디터 2.0 추출: {len(content)}자", file=sys.stderr)
+                    return content[:3000]
+        
+        # 3. 구형 에디터
+        post_area = soup.select_one('div#postViewArea, div.post_ct, div.blog-content')
+        if post_area:
+            content = post_area.get_text(separator=' ', strip=True)
+            content = re.sub(r'\s+', ' ', content).strip()
+            if content and len(content) > 200:
+                print(f"구형 에디터 추출: {len(content)}자", file=sys.stderr)
+                return content[:3000]
+        
+        # 4. iframe 내부 content 확인
+        iframe = soup.select_one('iframe#mainFrame')
+        if iframe:
+            iframe_src = iframe.get('src')
+            if iframe_src:
+                # iframe 내용도 스크래핑 시도
+                iframe_content = scrape_iframe_content(iframe_src, headers)
+                if iframe_content:
+                    print(f"iframe 추출: {len(iframe_content)}자", file=sys.stderr)
+                    return iframe_content
+        
+        # 5. 최후 수단: body 전체에서 의미있는 텍스트 추출
+        body = soup.find('body')
+        if body:
+            # 불필요한 요소들 제거
+            for unwanted in body(["script", "style", "nav", "footer", "header", "aside", "noscript", "menu"]):
+                unwanted.decompose()
+            
+            content = body.get_text(separator=' ', strip=True)
+            content = re.sub(r'\s+', ' ', content).strip()
+            
+            # 의미있는 길이인지 확인
+            if len(content) > 500:
+                print(f"전체 body 추출: {len(content)}자", file=sys.stderr)
+                return content[:3000]
+        
+        print(f"내용 추출 실패: {url}", file=sys.stderr)
+        return ""
         
     except Exception as e:
-        print(f"API 본문 추출 오류: {str(e)}", file=sys.stderr)
-        return {'title': '', 'content': ''}
+        print(f"스크래핑 오류 ({url}): {str(e)}", file=sys.stderr)
+        return ""
 
-def analyze_keyword_with_hybrid_approach(keyword):
-    """하이브리드 방식: 웹 스크래핑 + API"""
-    print(f"키워드 '{keyword}' 하이브리드 분석 시작...", file=sys.stderr)
-    
-    # 환경변수에서 API 키 가져오기
-    client_id = os.environ.get('NAVER_CLIENT_ID')
-    client_secret = os.environ.get('NAVER_CLIENT_SECRET')
-    
-    if not client_id or not client_secret:
-        print("네이버 API 키가 설정되지 않았습니다", file=sys.stderr)
-        return {
-            "keyword": keyword,
-            "blogs_found": 0,
-            "blogs_extracted": 0,
-            "word_frequency": [],
-            "search_intent": f"'{keyword}' 관련 정보 탐색 의도",
-            "blog_contents": [],
-            "total_words": 0
-        }
-    
-    # 1. 웹 스크래핑으로 정확한 검색 순서 파악
-    blogs = get_naver_blogs_from_web_search(keyword)
-    
-    if not blogs:
-        print("웹 스크래핑 결과가 없습니다", file=sys.stderr)
-        return {
-            "keyword": keyword,
-            "blogs_found": 0,
-            "blogs_extracted": 0,
-            "word_frequency": [],
-            "search_intent": f"'{keyword}' 관련 정보 탐색 의도",
-            "blog_contents": [],
-            "total_words": 0
-        }
-    
-    # 2. API로 각 블로그의 완전한 본문 추출
-    blog_contents = []
-    all_content = ""
-    extracted_count = 0
-    
-    for i, blog in enumerate(blogs):
-        print(f"블로그 {i+1} 내용 추출 중...", file=sys.stderr)
-        blog_data = get_blog_content_with_api(blog['url'], client_id, client_secret)
+def extract_smarteditor_content(se_main):
+    """스마트에디터 3.0 내용 정교하게 추출"""
+    try:
+        content_parts = []
         
-        if blog_data['content']:
-            blog_info = {
-                'title': blog_data['title'] or blog['title'],
-                'url': blog['url'],
-                'content': blog_data['content']
-            }
-            blog_contents.append(blog_info)
-            all_content += " " + blog_data['content']
-            extracted_count += 1
-            
-            print(f"블로그 {i+1} 추출 완료 (길이: {len(blog_data['content'])}자)", file=sys.stderr)
-        else:
-            print(f"블로그 {i+1} 추출 실패", file=sys.stderr)
-    
-    # 3. 키워드 빈도 분석
-    if all_content:
-        words = re.findall(r'[가-힣]{2,}', all_content)
-        word_count = Counter(words)
+        # 모든 텍스트 컴포넌트 찾기
+        text_components = se_main.select('div.se-component')
         
-        # 상위 20개 키워드
-        top_words = word_count.most_common(20)
-        word_frequency = [{"word": word, "count": count} for word, count in top_words]
+        for component in text_components:
+            # 텍스트 타입 컴포넌트만
+            if 'se-text' in component.get('class', []):
+                text_elem = component.select_one('div.se-text-paragraph, p, div')
+                if text_elem:
+                    text = text_elem.get_text(separator=' ', strip=True)
+                    if text and len(text) > 10:
+                        content_parts.append(text)
         
-        # 검색 의도 분석
-        search_intent = f"'{keyword}' 관련 정보를 찾고 있으며, 특히 "
-        if extracted_count > 0:
-            common_themes = [word for word, count in top_words[:5]]
-            search_intent += ", ".join(common_themes) + " 등에 관심이 있어 보입니다."
-        else:
-            search_intent += "구체적인 해결방안을 찾고 있어 보입니다."
-    else:
-        word_frequency = []
-        search_intent = f"'{keyword}' 관련 정보 탐색 의도"
+        if content_parts:
+            full_content = ' '.join(content_parts)
+            full_content = re.sub(r'\s+', ' ', full_content).strip()
+            return full_content[:4000]  # 최대 4000자
+        
+        return ""
+    except:
+        return ""
+
+def scrape_iframe_content(iframe_src, headers):
+    """iframe 내용 스크래핑"""
+    try:
+        if iframe_src.startswith('//'):
+            iframe_src = 'https:' + iframe_src
+        elif iframe_src.startswith('/'):
+            iframe_src = 'https://blog.naver.com' + iframe_src
+        
+        response = requests.get(iframe_src, headers=headers, timeout=15)
+        response.raise_for_status()
+        
+        soup = BeautifulSoup(response.text, 'html.parser')
+        
+        # iframe 내부의 content 추출
+        content_elem = soup.select_one('div.se-main-container, div#postViewArea, body')
+        if content_elem:
+            content = content_elem.get_text(separator=' ', strip=True)
+            content = re.sub(r'\s+', ' ', content).strip()
+            if len(content) > 200:
+                return content[:3000]
+        
+        return ""
+    except:
+        return ""
+
+def clean_html_tags(text):
+    """HTML 태그 완전 제거 및 텍스트 정리"""
+    if not text:
+        return ""
     
-    result = {
-        "keyword": keyword,
-        "blogs_found": len(blogs),
-        "blogs_extracted": extracted_count,
-        "word_frequency": word_frequency,
-        "search_intent": search_intent,
-        "blog_contents": blog_contents,
-        "total_words": len(all_content.split()) if all_content else 0
+    # HTML 태그 제거
+    text = re.sub(r'<[^>]*>', '', text)
+    
+    # HTML 엔티티 변환
+    entity_map = {
+        '&lt;': '<', '&gt;': '>', '&amp;': '&', '&quot;': '"',
+        '&#39;': "'", '&nbsp;': ' ', '&hellip;': '...', '&middot;': '·'
     }
     
-    print(f"하이브리드 분석 완료: {len(blogs)}개 발견, {extracted_count}개 추출", file=sys.stderr)
-    return result
+    for entity, char in entity_map.items():
+        text = text.replace(entity, char)
+    
+    # 불필요한 공백 및 특수문자 정리
+    text = re.sub(r'\s+', ' ', text)
+    text = text.strip()
+    
+    return text
 
-def main():
+def analyze_word_frequency(content, keyword):
+    """한국어 단어 빈도 분석"""
+    if not content:
+        return []
+    
+    # 한글 단어만 추출 (2글자 이상)
+    words = re.findall(r'[가-힣]{2,}', content)
+    
+    # 불용어 및 키워드 제외
+    stop_words = {
+        '그리고', '하지만', '그래서', '그런데', '또한', '따라서', '그러나', '그것', '이것', '저것',
+        '여기서', '그곳에서', '이곳에서', '때문에', '이후에', '이전에', '동안에', '사이에', '위해서',
+        '에서', '에게', '에는', '에도', '에만', '으로', '로서', '에서부터', '까지', '부터',
+        '입니다', '습니다', '있습니다', '없습니다', '됩니다', '합니다', '이다', '아니다', '한다',
+        '네이버', '블로그', '포스팅', '포스트', '게시글', '글쓴이', '작성자', '이번에', '오늘',
+        '관련', '내용', '요즘', '정말', '진짜', '너무', '아주', '매우', '정도', '거의',
+        keyword  # 키워드 자체도 제외
+    }
+    
+    # 빈도 계산
+    word_counts = Counter(word for word in words if word not in stop_words)
+    
+    # 상위 20개 반환
+    top_words = word_counts.most_common(20)
+    
+    return [{"word": word, "count": count} for word, count in top_words]
+
+def analyze_search_intent(keyword, word_frequency):
+    """검색 의도 분석"""
+    if not word_frequency:
+        return f"'{keyword}' 관련 정보 탐색 의도"
+    
+    top_words = [item['word'] for item in word_frequency[:5]]
+    if top_words:
+        top_words_str = ', '.join(top_words)
+        return f"'{keyword}' 관련 정보를 찾고 있으며, 특히 {top_words_str} 등에 관심이 있어 보입니다."
+    
+    return f"'{keyword}' 관련 정보 탐색 의도"
+
+def create_empty_result(keyword):
+    """빈 결과 생성"""
+    return {
+        "keyword": keyword,
+        "blogs_found": 0,
+        "blogs_extracted": 0,
+        "word_frequency": [],
+        "search_intent": f"'{keyword}' 관련 정보 탐색 의도",
+        "blog_contents": [],
+        "total_words": 0
+    }
+
+if __name__ == "__main__":
     if len(sys.argv) != 2:
         print("사용법: python hybrid_analyzer.py <키워드>", file=sys.stderr)
         sys.exit(1)
@@ -293,8 +406,5 @@ def main():
     keyword = sys.argv[1]
     print(f"키워드 분석 시작: {keyword}", file=sys.stderr)
     
-    result = analyze_keyword_with_hybrid_approach(keyword)
+    result = analyze_keyword_hybrid(keyword)
     print(json.dumps(result, ensure_ascii=False, indent=2))
-
-if __name__ == "__main__":
-    main()

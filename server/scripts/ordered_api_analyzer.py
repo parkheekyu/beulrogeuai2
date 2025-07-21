@@ -292,68 +292,146 @@ def get_enhanced_blog_content(blog):
     """API description + 웹 스크래핑으로 향상된 블로그 내용 추출"""
     content = ""
     
-    # 1. API description 사용
-    api_description = blog.get('description', '')
-    if api_description:
-        content = clean_html_tags(api_description)
-        content = re.sub(r'\s+', ' ', content).strip()
+    # 1. 웹 스크래핑으로 전체 본문 우선 시도
+    try:
+        url = blog.get('link', '')
+        if url and 'blog.naver.com' in url:
+            scraped_content = scrape_blog_content(url)
+            if scraped_content and len(scraped_content) > 200:
+                content = scraped_content
+                print(f"웹 스크래핑으로 {len(content)}자 추출 성공", file=sys.stderr)
+    except Exception as e:
+        print(f"웹 스크래핑 실패: {e}", file=sys.stderr)
     
-    # 2. 내용이 짧으면 웹 스크래핑으로 보완
-    if len(content) < 200:
-        try:
-            url = blog.get('link', '')
-            if url and 'blog.naver.com' in url:
-                scraped_content = scrape_blog_content(url)
-                if scraped_content and len(scraped_content) > len(content):
-                    content = scraped_content
-        except Exception as e:
-            print(f"웹 스크래핑 보완 실패: {e}", file=sys.stderr)
+    # 2. 웹 스크래핑 실패시 API description 사용
+    if not content:
+        api_description = blog.get('description', '')
+        if api_description:
+            content = clean_html_tags(api_description)
+            content = re.sub(r'\s+', ' ', content).strip()
+            print(f"API description으로 {len(content)}자 추출", file=sys.stderr)
     
     return content
 
 def scrape_blog_content(url):
-    """블로그 웹 스크래핑으로 내용 추출"""
+    """블로그 웹 스크래핑으로 전체 내용 추출"""
     try:
         headers = {
             'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
         }
         
-        response = requests.get(url, headers=headers, timeout=10)
+        response = requests.get(url, headers=headers, timeout=15)
         response.raise_for_status()
         
         soup = BeautifulSoup(response.text, 'html.parser')
         
-        # 스마트에디터 내용 추출
-        content_selectors = [
-            'div.se-main-container',
-            'div.se-component',
-            'div.se-text',
+        # 1. 스마트에디터 내용 추출 (최신 블로그)
+        main_container = soup.select_one('div.se-main-container')
+        if main_container:
+            # 모든 텍스트 컴포넌트 추출
+            text_elements = main_container.select('div.se-component, div.se-text, div.se-text-paragraph, p, span')
+            
+            all_text_parts = []
+            processed_texts = set()
+            
+            for elem in text_elements:
+                elem_text = elem.get_text(separator=' ', strip=True)
+                
+                # 의미있는 텍스트만 추출 (20자 이상)
+                if elem_text and len(elem_text) > 20:
+                    # 중복 제거
+                    is_duplicate = False
+                    for existing_text in processed_texts:
+                        if elem_text in existing_text or existing_text in elem_text:
+                            if len(elem_text) > len(existing_text):
+                                processed_texts.discard(existing_text)
+                                break
+                            else:
+                                is_duplicate = True
+                                break
+                    
+                    if not is_duplicate:
+                        processed_texts.add(elem_text)
+                        all_text_parts.append(elem_text)
+            
+            if all_text_parts:
+                # 긴 텍스트부터 정렬
+                all_text_parts.sort(key=len, reverse=True)
+                content = ' '.join(all_text_parts)
+                
+                # 문장 단위 중복 제거
+                sentences = content.split('. ')
+                unique_sentences = []
+                seen_sentences = set()
+                
+                for sentence in sentences:
+                    sentence_clean = sentence.strip()
+                    if len(sentence_clean) > 15 and sentence_clean not in seen_sentences:
+                        unique_sentences.append(sentence_clean)
+                        seen_sentences.add(sentence_clean)
+                
+                final_content = '. '.join(unique_sentences)
+                final_content = re.sub(r'\s+', ' ', final_content).strip()
+                
+                if len(final_content) > 200:
+                    return final_content[:3000]  # 최대 3000자
+        
+        # 2. 구형 블로그 에디터 내용 추출
+        legacy_selectors = [
             'div#postViewArea',
-            'div.post_ct'
+            'div.post_ct', 
+            'div.blog-content',
+            'div.post-content'
         ]
         
-        for selector in content_selectors:
-            elements = soup.select(selector)
-            if elements:
-                all_text = []
-                for elem in elements:
-                    text = elem.get_text(separator=' ', strip=True)
-                    if text and len(text) > 20:
-                        all_text.append(text)
-                
-                if all_text:
-                    content = ' '.join(all_text)
-                    content = re.sub(r'\s+', ' ', content)
-                    if len(content) > 100:
-                        return content[:2000]  # 최대 2000자
+        for selector in legacy_selectors:
+            elem = soup.select_one(selector)
+            if elem:
+                content = elem.get_text(separator=' ', strip=True)
+                content = re.sub(r'\s+', ' ', content).strip()
+                if content and len(content) > 200:
+                    return content[:3000]
+        
+        # 3. 최후 수단: body 전체에서 추출
+        body = soup.find('body')
+        if body:
+            # 불필요한 요소들 제거
+            for unwanted in body(["script", "style", "nav", "footer", "header", "aside", "noscript"]):
+                unwanted.decompose()
+            
+            content = body.get_text(separator=' ', strip=True)
+            content = re.sub(r'\s+', ' ', content).strip()
+            
+            if len(content) > 200:
+                return content[:3000]
         
         return ""
-    except:
+        
+    except Exception as e:
+        print(f"스크래핑 오류: {e}", file=sys.stderr)
         return ""
 
 def clean_html_tags(text):
-    """HTML 태그 제거"""
-    return re.sub(r'<[^>]*>', '', text)
+    """HTML 태그 완전 제거 및 텍스트 정리"""
+    if not text:
+        return ""
+    
+    # HTML 태그 제거
+    text = re.sub(r'<[^>]*>', '', text)
+    
+    # HTML 엔티티 변환
+    text = text.replace('&lt;', '<')
+    text = text.replace('&gt;', '>')
+    text = text.replace('&amp;', '&')
+    text = text.replace('&quot;', '"')
+    text = text.replace('&#39;', "'")
+    text = text.replace('&nbsp;', ' ')
+    
+    # 불필요한 공백 정리
+    text = re.sub(r'\s+', ' ', text)
+    text = text.strip()
+    
+    return text
 
 def analyze_word_frequency(content, keyword):
     """단어 빈도 분석"""
