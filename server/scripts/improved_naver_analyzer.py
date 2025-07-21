@@ -15,9 +15,9 @@ from bs4 import BeautifulSoup
 def get_naver_blogs_with_api(keyword, client_id, client_secret, max_results=3):
     """네이버 검색 API를 사용해서 블로그 URL들을 가져오기"""
     try:
-        # 정확한 키워드 매칭을 위해 따옴표 추가하고 더 많은 결과 요청
-        enc_text = urllib.parse.quote(f'"{keyword}"')
-        url = f"https://openapi.naver.com/v1/search/blog?query={enc_text}&display=100&sort=date"
+        # 통합검색과 동일한 관련성 기준으로 검색
+        enc_text = urllib.parse.quote(keyword)
+        url = f"https://openapi.naver.com/v1/search/blog?query={enc_text}&display=20&sort=sim&start=1"
         
         print(f"네이버 API 요청 URL: {url}", file=sys.stderr)
         
@@ -38,34 +38,19 @@ def get_naver_blogs_with_api(keyword, client_id, client_secret, max_results=3):
             titles = []
             postdates = []
             
-            # 더 엄격한 키워드 매칭 조건
-            high_relevance_items = []
-            medium_relevance_items = []
-            
-            for item in data['items']:
+            # API 결과를 그대로 상위 3개 선택 (네이버 API 관련성 기준 신뢰)
+            print(f"API 반환 상위 {len(data['items'])}개 블로그:", file=sys.stderr)
+            for i, item in enumerate(data['items'][:10]):  # 상위 10개만 로깅
                 clean_title = re.sub(r'<[^>]*>', '', item['title'])
-                clean_description = re.sub(r'<[^>]*>', '', item['description'])
-                
-                # 제목에 정확한 키워드가 포함된 블로그 (높은 관련성)
-                if keyword in clean_title:
-                    high_relevance_items.append(item)
-                # 설명에만 키워드가 포함된 블로그 (중간 관련성)  
-                elif keyword in clean_description:
-                    medium_relevance_items.append(item)
+                print(f"  {i+1}위: {clean_title}", file=sys.stderr)
             
-            # 높은 관련성 블로그 우선 선택, 부족하면 중간 관련성 블로그 추가
-            selected_items = high_relevance_items[:max_results]
-            if len(selected_items) < max_results:
-                remaining_needed = max_results - len(selected_items)
-                selected_items.extend(medium_relevance_items[:remaining_needed])
+            selected_items = data['items'][:max_results]
+            print(f"최종 선택: 상위 {len(selected_items)}개 블로그", file=sys.stderr)
             
-            print(f"키워드 '{keyword}' 높은 관련성: {len(high_relevance_items)}개, 중간 관련성: {len(medium_relevance_items)}개", file=sys.stderr)
-            print(f"최종 선택된 블로그: {len(selected_items)}개", file=sys.stderr)
-            
-            # 선택된 블로그 처리
+            # 선택된 블로그들 처리
             for i, item in enumerate(selected_items):
                 clean_title = re.sub(r'<[^>]*>', '', item['title'])
-                print(f"선택된 블로그 {i+1}: {clean_title}", file=sys.stderr)
+                print(f"처리 중인 블로그 {i+1}: {clean_title}", file=sys.stderr)
                 
                 if 'blog.naver' in item['link']:
                     # PostView URL로 변환
