@@ -413,63 +413,6 @@ export default function KeywordAnalyzer() {
               </Card>
             )}
 
-            {/* 형태소 분석 결과 */}
-            {analysisResult?.word_frequency && (
-              <Card>
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2">
-                    <Copy className="h-5 w-5" />
-                    형태소 분석 결과 (복사 가능)
-                  </CardTitle>
-                  <CardDescription>
-                    추출된 단어들을 텍스트로 복사할 수 있습니다
-                  </CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <div className="bg-gray-50 dark:bg-gray-800 p-4 rounded-md border">
-                    <textarea
-                      className="w-full h-32 p-3 text-sm border-none bg-transparent resize-none outline-none text-gray-700 dark:text-gray-300"
-                      value={analysisResult.word_frequency.map(([word, count]) => `${word}: ${count}회`).join('\n')}
-                      readOnly
-                      onClick={(e) => e.currentTarget.select()}
-                    />
-                  </div>
-                  <div className="mt-4 flex gap-2">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => {
-                        const text = analysisResult.word_frequency.map(([word, count]) => `${word}: ${count}회`).join('\n');
-                        navigator.clipboard.writeText(text);
-                        toast({
-                          title: "복사 완료",
-                          description: "형태소 분석 결과가 클립보드에 복사되었습니다.",
-                        });
-                      }}
-                    >
-                      <Copy className="h-4 w-4 mr-2" />
-                      전체 복사
-                    </Button>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => {
-                        const text = analysisResult.word_frequency.map(([word]) => word).join(', ');
-                        navigator.clipboard.writeText(text);
-                        toast({
-                          title: "복사 완료",
-                          description: "단어만 클립보드에 복사되었습니다.",
-                        });
-                      }}
-                    >
-                      <Copy className="h-4 w-4 mr-2" />
-                      단어만 복사
-                    </Button>
-                  </div>
-                </CardContent>
-              </Card>
-            )}
-
             {/* 분석된 블로그 글 목록 */}
             {analysisResult && (
               <Card>
