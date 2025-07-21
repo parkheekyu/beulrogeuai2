@@ -17,9 +17,10 @@ def get_naver_blogs_with_api(keyword, client_id, client_secret, max_results=3):
     try:
         # 여러 검색 방식으로 시도하여 통합검색 결과와 매칭
         enc_text = urllib.parse.quote(keyword)
+        quoted_keyword = urllib.parse.quote(f'"{keyword}"')
         
         # 첫 번째 시도: 정확한 키워드 매칭
-        url_exact = f"https://openapi.naver.com/v1/search/blog?query={urllib.parse.quote(f'"{keyword}"')}&display=50&sort=sim&start=1"
+        url_exact = f"https://openapi.naver.com/v1/search/blog?query={quoted_keyword}&display=50&sort=sim&start=1"
         
         # 두 번째 시도: 일반 키워드 검색  
         url_general = f"https://openapi.naver.com/v1/search/blog?query={enc_text}&display=50&sort=sim&start=1"
