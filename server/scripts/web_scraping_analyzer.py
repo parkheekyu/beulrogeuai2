@@ -266,6 +266,19 @@ def extract_blog_content_web(url):
                             
                             if combined_text_parts:
                                 combined_text = ' '.join(combined_text_parts)
+                                
+                                # 중복 문장 제거
+                                sentences = combined_text.split('. ')
+                                unique_sentences = []
+                                seen_sentences = set()
+                                
+                                for sentence in sentences:
+                                    sentence_clean = sentence.strip()
+                                    if len(sentence_clean) > 10 and sentence_clean not in seen_sentences:
+                                        unique_sentences.append(sentence_clean)
+                                        seen_sentences.add(sentence_clean)
+                                
+                                combined_text = '. '.join(unique_sentences)
                                 combined_text = re.sub(r'\s+', ' ', combined_text)
                                 combined_text = combined_text.replace('\u200b', '')
                                 combined_text = combined_text.replace('\n', '')
@@ -273,7 +286,7 @@ def extract_blog_content_web(url):
                                 if len(combined_text) > best_length:
                                     best_content = combined_text
                                     best_length = len(combined_text)
-                                    print(f"iframe 컴포넌트 결합에서 {best_length}자 발견", file=sys.stderr)
+                                    print(f"iframe 컴포넌트 결합(중복제거)에서 {best_length}자 발견", file=sys.stderr)
                         
                         # 충분히 긴 내용이 있으면 사용
                         if best_length > 1000:
@@ -376,6 +389,19 @@ def extract_blog_content_web(url):
                 
                 if combined_text_parts:
                     combined_text = ' '.join(combined_text_parts)
+                    
+                    # 중복 문장 제거
+                    sentences = combined_text.split('. ')
+                    unique_sentences = []
+                    seen_sentences = set()
+                    
+                    for sentence in sentences:
+                        sentence_clean = sentence.strip()
+                        if len(sentence_clean) > 10 and sentence_clean not in seen_sentences:
+                            unique_sentences.append(sentence_clean)
+                            seen_sentences.add(sentence_clean)
+                    
+                    combined_text = '. '.join(unique_sentences)
                     combined_text = re.sub(r'\s+', ' ', combined_text)
                     combined_text = combined_text.replace('\u200b', '')
                     combined_text = combined_text.replace('\n', '')
@@ -383,7 +409,7 @@ def extract_blog_content_web(url):
                     if len(combined_text) > best_length:
                         best_content = combined_text
                         best_length = len(combined_text)
-                        print(f"기본 방식 컴포넌트 결합에서 {best_length}자 발견", file=sys.stderr)
+                        print(f"기본 방식 컴포넌트 결합(중복제거)에서 {best_length}자 발견", file=sys.stderr)
             
             # 최고 품질 내용 사용
             if best_length > len(content or ""):
