@@ -215,13 +215,21 @@ export default function ColumnGenerator() {
     setIsGenerating(true);
 
     try {
-      const response = await apiRequest("/api/columns/generate", "POST", {
-        ...columnData,
-        pdfContent: pdfContent || undefined,
-        researchData: researchData || undefined
+      const response = await fetch("/api/columns/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ...columnData,
+          pdfContent: pdfContent || undefined,
+          researchData: researchData || undefined
+        })
       });
 
-      const result = response as unknown as GeneratedColumn;
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+      
+      const result = await response.json() as GeneratedColumn;
       setGeneratedColumn(result);
 
       toast({

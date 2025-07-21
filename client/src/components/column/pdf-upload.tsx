@@ -33,7 +33,15 @@ export default function PdfUpload({ onContentExtracted }: PdfUploadProps) {
           const formData = new FormData();
           formData.append('pdf', file);
 
-          const response = await apiRequest('POST', '/api/pdf/upload', formData);
+          const response = await fetch('/api/pdf/upload', {
+            method: 'POST',
+            body: formData
+          });
+          
+          if (!response.ok) {
+            throw new Error(`HTTP error! status: ${response.status}`);
+          }
+          
           const fileInfo: UploadedFile = await response.json();
           
           setUploadedFiles(prev => [...prev, fileInfo]);

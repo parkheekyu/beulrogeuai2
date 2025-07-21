@@ -27,8 +27,12 @@ export default function AiAutoFill({ onDataFilled }: AiAutoFillProps) {
     setIsLoading(true);
 
     try {
-      const response = await apiRequest("POST", "/api/ai/autofill", {
-        keyword: keyword.trim()
+      const response = await fetch('/api/ai/autofill', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          keyword: keyword.trim()
+        })
       });
       
       if (!response.ok) {

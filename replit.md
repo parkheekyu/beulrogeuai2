@@ -116,5 +116,13 @@ Preferred communication style: Simple, everyday language.
   - Streamlined column generator by removing keyword analysis and progress blocks for cleaner interface
   - Maintained backward compatibility with existing keyword frequency analysis
   - Full integration: web scraping → content extraction → morpheme analysis → semantic clustering → UI display
+  
+- **2025-01-21**: Content Developer feature implementation and API fix
+  - Removed content extractor from sidebar navigation for cleaner UI
+  - Added Content Developer block above PDF upload in column generator
+  - Implemented 6-category AI research system: 전문분야, 핵심인사이트, 전문지식, 타겟솔루션, 업계동향, 실행팁
+  - Fixed all API calling patterns: replaced apiRequest with direct fetch for proper HTTP method handling
+  - Integrated research data into column generation workflow for enhanced content quality
+  - Updated error handling with proper JSON parsing and HTTP status validation
 
 The application follows a modular architecture with clear separation between client and server code, shared type definitions, and a comprehensive UI component system. The focus on Korean content generation and SEO optimization makes it specialized for the Korean market while maintaining scalability for additional features.
