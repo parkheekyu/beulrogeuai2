@@ -66,6 +66,12 @@ export default function KeywordAnalyzer() {
         });
       }
       setAnalysisResult(data);
+      
+      // 결과를 localStorage에 저장 (칼럼 생성기에서 사용하기 위해)
+      if (!data.error && data.word_frequency) {
+        localStorage.setItem('keywordAnalysisResult', JSON.stringify(data));
+      }
+      
       if (data.error) {
         toast({
           title: "분석 중 오류 발생",

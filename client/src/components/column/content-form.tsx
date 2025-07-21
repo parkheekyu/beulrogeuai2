@@ -11,6 +11,7 @@ interface ContentFormProps {
   data: ColumnData;
   onChange: (field: keyof ColumnData, value: any) => void;
   onLoadSample: () => void;
+  onLoadKeywords: () => void;
 }
 
 const categories = [
@@ -21,7 +22,7 @@ const categories = [
   { value: 'speechTips', label: '스피치학원 팁' }
 ];
 
-export default function ContentForm({ data, onChange, onLoadSample }: ContentFormProps) {
+export default function ContentForm({ data, onChange, onLoadSample, onLoadKeywords }: ContentFormProps) {
   const handleSubtitleChange = (index: number, value: string) => {
     const newSubtitles = [...data.subtitles];
     newSubtitles[index] = value;
@@ -57,7 +58,17 @@ export default function ContentForm({ data, onChange, onLoadSample }: ContentFor
 
           {/* Related Keywords */}
           <div>
-            <Label>연관 키워드</Label>
+            <div className="flex items-center justify-between mb-2">
+              <Label>연관 키워드</Label>
+              <Button 
+                variant="ghost" 
+                size="sm" 
+                onClick={onLoadKeywords}
+                className="text-xs"
+              >
+                불러오기
+              </Button>
+            </div>
             <Textarea
               value={data.relatedKeywords}
               onChange={(e) => onChange('relatedKeywords', e.target.value)}

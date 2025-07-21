@@ -16,6 +16,12 @@ const navigationItems = [
     path: "/content-extractor",
   },
   {
+    id: "keyword-analyzer",
+    label: "키워드 분석기",
+    icon: BarChart3,
+    path: "/keyword-analyzer",
+  },
+  {
     id: "column-generator",
     label: "칼럼 생성기",
     icon: FileText,
@@ -32,12 +38,6 @@ const navigationItems = [
     label: "카피 생성기",
     icon: Palette,
     path: "/copy-generator",
-  },
-  {
-    id: "keyword-analyzer",
-    label: "키워드 분석기",
-    icon: BarChart3,
-    path: "/keyword-analyzer",
   },
 ];
 

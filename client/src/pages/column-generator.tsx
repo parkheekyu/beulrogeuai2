@@ -96,6 +96,51 @@ export default function ColumnGenerator() {
     });
   };
 
+  const loadKeywordsFromAnalyzer = () => {
+    // 키워드 분석기에서 저장된 결과 불러오기
+    const keywordData = localStorage.getItem('keywordAnalysisResult');
+    if (keywordData) {
+      try {
+        const parsedData = JSON.parse(keywordData);
+        if (parsedData.word_frequency && parsedData.word_frequency.length > 0) {
+          // 형태소 분석 결과를 쉼표로 구분된 문자열로 변환
+          const keywords = parsedData.word_frequency
+            .slice(0, 20) // 상위 20개만 선택
+            .map((item: [string, number]) => item[0])
+            .join(', ');
+          
+          setColumnData(prev => ({
+            ...prev,
+            relatedKeywords: keywords
+          }));
+          
+          toast({
+            title: "키워드 불러오기 완료",
+            description: `키워드 분석기 결과 ${parsedData.word_frequency.length}개 중 상위 20개를 불러왔습니다`,
+          });
+        } else {
+          toast({
+            title: "키워드 없음",
+            description: "키워드 분석기에서 분석된 결과가 없습니다. 먼저 키워드 분석을 진행해주세요.",
+            variant: "destructive"
+          });
+        }
+      } catch (error) {
+        toast({
+          title: "불러오기 실패",
+          description: "키워드 분석 데이터를 불러오는데 실패했습니다.",
+          variant: "destructive"
+        });
+      }
+    } else {
+      toast({
+        title: "분석 결과 없음",
+        description: "키워드 분석기에서 분석을 먼저 진행해주세요.",
+        variant: "destructive"
+      });
+    }
+  };
+
   const generateColumn = async () => {
     if (!columnData.mainKeyword || !columnData.title || !columnData.category || !columnData.targetAudience || !columnData.problem) {
       toast({
@@ -218,6 +263,7 @@ export default function ColumnGenerator() {
                 data={columnData}
                 onChange={handleDataChange}
                 onLoadSample={loadFromContentExtractor}
+                onLoadKeywords={loadKeywordsFromAnalyzer}
               />
               
               <BusinessProfileForm 
