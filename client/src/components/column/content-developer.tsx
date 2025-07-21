@@ -33,16 +33,24 @@ export default function ContentDeveloper({ columnData, onResearchComplete }: Con
 
     setIsResearching(true);
     try {
-      const response = await apiRequest("/api/research-content", "POST", {
-        topic: columnData.topic,
-        subtitles: columnData.subtitles.filter(s => s.trim()),
-        targetAudience: columnData.targetAudience,
-        problem: columnData.problem,
-        category: columnData.category,
-        businessProfile: columnData.businessProfile
+      const response = await fetch("/api/research-content", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          topic: columnData.topic,
+          subtitles: columnData.subtitles.filter(s => s.trim()),
+          targetAudience: columnData.targetAudience,
+          problem: columnData.problem,
+          category: columnData.category,
+          businessProfile: columnData.businessProfile
+        })
       });
 
-      const result = response as unknown as ResearchResult;
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+      
+      const result = await response.json() as ResearchResult;
       setResearchResult(result);
       onResearchComplete(result);
     } catch (error) {
