@@ -13,10 +13,11 @@ from collections import Counter
 from bs4 import BeautifulSoup
 
 def get_naver_blogs_from_web_search(keyword, max_results=3):
-    """웹 스크래핑으로 정확한 네이버 검색 순서 파악"""
+    """웹 스크래핑으로 정확한 네이버 검색 순서 파악 (web_scraping_analyzer.py 검증된 방식 완전 복사)"""
     try:
-        # 네이버 검색 URL
-        search_url = f"https://search.naver.com/search.naver?where=view&sm=tab_jum&query={urllib.parse.quote('\"' + keyword + '\"')}"
+        # 네이버 뷰 탭 검색 URL (정확한 키워드 매칭)
+        quoted_keyword = urllib.parse.quote('"' + keyword + '"')
+        search_url = f"https://search.naver.com/search.naver?where=view&sm=tab_jum&query={quoted_keyword}"
         print(f"네이버 웹 검색 URL: {search_url}", file=sys.stderr)
         
         headers = {
@@ -28,31 +29,106 @@ def get_naver_blogs_from_web_search(keyword, max_results=3):
         
         soup = BeautifulSoup(response.text, 'html.parser')
         
-        # 블로그 검색 결과 추출
-        blog_results = soup.select('li.bx')
-        print(f"발견된 검색 결과: {len(blog_results)}개 (셀렉터: li.bx)", file=sys.stderr)
+        # web_scraping_analyzer.py와 동일한 로직
+        blog_items = []
         
+        # 여러 셀렉터 시도 (검증된 방식)
+        selectors = [
+            'li.bx',           # 기본 셀렉터
+            'div.total_wrap',  # 대안 셀렉터 1  
+            'li.total'         # 대안 셀렉터 2
+        ]
+        
+        for selector in selectors:
+            results = soup.select(selector)
+            print(f"셀렉터 '{selector}': {len(results)}개 결과", file=sys.stderr)
+            
+            if results:
+                for result in results:
+                    # 모든 링크 찾기
+                    links = result.find_all('a', href=True)
+                    
+                    for link in links:
+                        href = link.get('href', '')
+                        
+                        # 네이버 블로그 링크만 처리
+                        if 'blog.naver.com' in href:
+                            # 제목 추출
+                            title = link.get_text(strip=True)
+                            
+                            # 제목이 없으면 링크 텍스트 사용
+                            if not title:
+                                title = link.get_text(strip=True)
+                            
+                            # 제목에서 HTML 태그 제거
+                            title = re.sub(r'<[^>]*>', '', title)
+                            
+                            # 검색 키워드와 관련성 체크
+                            if (title and len(title) > 3 and '더보기' not in title and
+                                '...' not in title and title != '네이버 블로그'):
+                                
+                                title_lower = title.lower()
+                                keyword_lower = keyword.lower()
+                                
+                                # 키워드가 제목에 포함되는지 확인
+                                if (keyword_lower in title_lower or 
+                                    any(word in title_lower for word in keyword_lower.split() if len(word) > 1)):
+                                    blog_items.append({
+                                        'url': href,
+                                        'title': title
+                                    })
+                                    
+                                    # 3개 이상 찾으면 충분
+                                    if len(blog_items) >= max_results * 2:
+                                        break
+                        
+                        # 3개 이상 찾으면 충분
+                        if len(blog_items) >= max_results * 2:
+                            break
+                    
+                    # 3개 이상 찾으면 충분
+                    if len(blog_items) >= max_results * 2:
+                        break
+                
+                # 블로그 결과를 찾았으면 다른 셀렉터는 시도하지 않음
+                if blog_items:
+                    break
+        
+        # 중복 제거 및 상위 결과 선택
         unique_blogs = []
         seen_urls = set()
         
-        for result in blog_results:
-            title_elem = result.select_one('a.api_txt_lines.total_tit')
-            if not title_elem:
-                continue
-                
-            title = title_elem.get_text(strip=True)
-            url = title_elem.get('href', '')
+        for item in blog_items:
+            url = item['url']
             
-            # 네이버 블로그만 처리
-            if 'blog.naver.com' in url and url not in seen_urls:
-                seen_urls.add(url)
+            # PostView 링크인지 확인
+            if 'PostView.naver' not in url:
+                if 'blog.naver.com' in url:
+                    try:
+                        # URL 파싱하여 PostView로 변환 시도
+                        if '/PostList.naver' in url or url.endswith('.com') or url.count('/') < 4:
+                            continue  # 목록 페이지나 홈페이지는 제외
+                        
+                        # 경로 형태에서 추출
+                        parts = url.replace('https://blog.naver.com/', '').split('/')
+                        if len(parts) >= 2:
+                            blog_id = parts[0]
+                            log_no = parts[1].split('?')[0]
+                            url = f"https://blog.naver.com/PostView.naver?blogId={blog_id}&logNo={log_no}"
+                        else:
+                            continue  # 변환 불가능한 URL은 제외
+                    except Exception as e:
+                        print(f"URL 변환 오류: {url}, {e}", file=sys.stderr)
+                        continue
+                else:
+                    continue  # 네이버 블로그가 아닌 URL은 제외
+            
+            if url not in seen_urls:
                 unique_blogs.append({
-                    'title': title,
-                    'url': url
+                    'url': url,
+                    'title': item['title']
                 })
-                
-                if len(unique_blogs) >= max_results:
-                    break
+                seen_urls.add(url)
         
         # 상위 3개만 선택
         selected_blogs = unique_blogs[:max_results]
