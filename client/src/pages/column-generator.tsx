@@ -129,7 +129,7 @@ export default function ColumnGenerator() {
           // 형태소 분석 결과를 쉼표로 구분된 문자열로 변환
           const keywords = parsedData.word_frequency
             .slice(0, 20) // 상위 20개만 선택
-            .map((item: [string, number]) => item[0])
+            .map((item: {word: string, count: number}) => item.word)
             .join(', ');
           
           setColumnData(prev => ({
