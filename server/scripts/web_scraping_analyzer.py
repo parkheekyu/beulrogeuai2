@@ -220,36 +220,41 @@ def extract_blog_content_web(url):
                         for unwanted in iframe_soup(["script", "style", "nav", "header", "footer", "noscript"]):
                             unwanted.decompose()
                         
-                        # 블로그 본문 전체 추출 - se-main-container에서 완전한 내용 가져오기
-                        main_container = iframe_soup.select_one('div.se-main-container')
-                        if main_container:
-                            # HTML 태그 제거하고 텍스트만 추출
-                            iframe_content = main_container.get_text(separator=' ', strip=True)
-                            # 텍스트 정리
-                            iframe_content = re.sub(r'\s+', ' ', iframe_content)
-                            iframe_content = iframe_content.replace('\u200b', '')
-                            iframe_content = iframe_content.replace('\n', '')
-                            
-                            if len(iframe_content) > 2000:  # 충분한 길이
-                                content = iframe_content
-                                iframe_content_found = True
-                                print(f"iframe se-main-container에서 {len(content)}자 추출 성공", file=sys.stderr)
-                                break
+                        # 블로그 본문 전체 추출 - 가장 많은 텍스트가 있는 요소 찾기
+                        text_containers = [
+                            'div.se-main-container',
+                            'div.__se_component_area', 
+                            'div.se-component-content',
+                            '#postViewArea',
+                            '.post_ct'
+                        ]
                         
-                        # 대안: __se_component_area 시도
-                        if not iframe_content_found:
-                            component_area = iframe_soup.select_one('div.__se_component_area')
-                            if component_area:
-                                iframe_content = component_area.get_text(separator=' ', strip=True)
-                                iframe_content = re.sub(r'\s+', ' ', iframe_content)
-                                iframe_content = iframe_content.replace('\u200b', '')
-                                iframe_content = iframe_content.replace('\n', '')
+                        best_content = ""
+                        best_length = 0
+                        
+                        for container_selector in text_containers:
+                            container = iframe_soup.select_one(container_selector)
+                            if container:
+                                # 전체 텍스트 추출 (HTML 태그 제거)
+                                container_text = container.get_text(separator=' ', strip=True)
                                 
-                                if len(iframe_content) > 2000:
-                                    content = iframe_content
-                                    iframe_content_found = True
-                                    print(f"iframe component-area에서 {len(content)}자 추출 성공", file=sys.stderr)
-                                    break
+                                # 텍스트 정리
+                                container_text = re.sub(r'\s+', ' ', container_text)
+                                container_text = container_text.replace('\u200b', '')
+                                container_text = container_text.replace('\n', '')
+                                
+                                # 가장 긴 내용 선택
+                                if len(container_text) > best_length:
+                                    best_content = container_text
+                                    best_length = len(container_text)
+                                    print(f"iframe {container_selector}에서 {best_length}자 발견", file=sys.stderr)
+                        
+                        # 충분히 긴 내용이 있으면 사용
+                        if best_length > 1000:
+                            content = best_content
+                            iframe_content_found = True
+                            print(f"iframe 최고 품질 {best_length}자 추출 성공", file=sys.stderr)
+                            break
                         
                         # 대안: 전체 body에서 블로그 포스트 영역만 추출
                         post_areas = iframe_soup.select('div[id*="post"], article, .post-content, .blog-post')
@@ -299,33 +304,39 @@ def extract_blog_content_web(url):
             print(f"iframe 방식 실패, 기본 방식으로 전환: {e}", file=sys.stderr)
         
         # 2. 기본 방식으로 블로그 본문 전체 추출
-        if not content or len(content) < 5000:
-            # se-main-container에서 완전한 블로그 본문 추출
-            main_container = soup.select_one('div.se-main-container')
-            if main_container:
-                # HTML 태그 제거하고 텍스트만 추출
-                basic_content = main_container.get_text(separator=' ', strip=True)
-                # 텍스트 정리
-                basic_content = re.sub(r'\s+', ' ', basic_content)
-                basic_content = basic_content.replace('\u200b', '')
-                basic_content = basic_content.replace('\n', '')
-                
-                if len(basic_content) > len(content):
-                    content = basic_content
-                    print(f"기본 방식 se-main-container에서 {len(content)}자 추출", file=sys.stderr)
+        if not content or len(content) < 3000:
+            text_containers = [
+                'div.se-main-container',
+                'div.__se_component_area', 
+                'div.se-component-content',
+                '#postViewArea',
+                '.post_ct'
+            ]
             
-            # 대안: __se_component_area 시도
-            if len(content) < 3000:
-                component_area = soup.select_one('div.__se_component_area')
-                if component_area:
-                    basic_content = component_area.get_text(separator=' ', strip=True)
-                    basic_content = re.sub(r'\s+', ' ', basic_content)
-                    basic_content = basic_content.replace('\u200b', '')
-                    basic_content = basic_content.replace('\n', '')
+            best_content = content or ""
+            best_length = len(content) if content else 0
+            
+            for container_selector in text_containers:
+                container = soup.select_one(container_selector)
+                if container:
+                    # 전체 텍스트 추출 (HTML 태그 제거)
+                    container_text = container.get_text(separator=' ', strip=True)
                     
-                    if len(basic_content) > len(content):
-                        content = basic_content
-                        print(f"기본 방식 component-area에서 {len(content)}자 추출", file=sys.stderr)
+                    # 텍스트 정리
+                    container_text = re.sub(r'\s+', ' ', container_text)
+                    container_text = container_text.replace('\u200b', '')
+                    container_text = container_text.replace('\n', '')
+                    
+                    # 가장 긴 내용 선택
+                    if len(container_text) > best_length:
+                        best_content = container_text
+                        best_length = len(container_text)
+                        print(f"기본 방식 {container_selector}에서 {best_length}자 발견", file=sys.stderr)
+            
+            # 최고 품질 내용 사용
+            if best_length > len(content or ""):
+                content = best_content
+                print(f"기본 방식 최고 품질 {best_length}자 추출 완료", file=sys.stderr)
         
         # 3. 구형 블로그 에디터 내용 추출
         if not content:
