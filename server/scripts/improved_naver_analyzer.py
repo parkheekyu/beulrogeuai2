@@ -15,8 +15,11 @@ from bs4 import BeautifulSoup
 def get_naver_blogs_with_api(keyword, client_id, client_secret, max_results=3):
     """네이버 검색 API를 사용해서 블로그 URL들을 가져오기"""
     try:
-        enc_text = urllib.parse.quote(keyword)
+        # 키워드를 정확히 매칭하기 위해 따옴표 추가하고 정렬을 accuracy로 변경
+        enc_text = urllib.parse.quote(f'"{keyword}"')
         url = f"https://openapi.naver.com/v1/search/blog?query={enc_text}&display={max_results * 3}&sort=sim"
+        
+        print(f"네이버 API 요청 URL: {url}", file=sys.stderr)
         
         request = urllib.request.Request(url)
         request.add_header("X-Naver-Client-Id", client_id)
@@ -29,11 +32,17 @@ def get_naver_blogs_with_api(keyword, client_id, client_secret, max_results=3):
             response_body = response.read()
             data = json.loads(response_body.decode('utf-8'))
             
+            print(f"API 응답 받음 - 총 {len(data.get('items', []))}개 결과", file=sys.stderr)
+            
             naver_urls = []
             titles = []
             postdates = []
             
-            for item in data['items']:
+            for i, item in enumerate(data['items']):
+                # 제목과 설명 로깅
+                clean_title = re.sub(r'<[^>]*>', '', item['title'])
+                print(f"API 반환 블로그 {i+1}: {clean_title}", file=sys.stderr)
+                
                 if 'blog.naver' in item['link']:
                     # PostView URL로 변환
                     original_url = item['link']
