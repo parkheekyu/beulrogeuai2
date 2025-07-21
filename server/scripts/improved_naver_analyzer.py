@@ -125,6 +125,24 @@ def extract_blog_content_requests(url):
                 
                 soup = BeautifulSoup(response.text, 'html.parser')
                 
+                # 블로그 제목 추출 시도
+                title_selectors = [
+                    "div.se-title-text",
+                    "h3.se-title-text", 
+                    "div.pcol1 h3",
+                    "div.post_title",
+                    "h2.post_title",
+                    "title"
+                ]
+                
+                extracted_title = ""
+                for selector in title_selectors:
+                    title_elem = soup.select_one(selector)
+                    if title_elem:
+                        extracted_title = title_elem.get_text(strip=True)
+                        if extracted_title and len(extracted_title) > 5:  # 너무 짧은 제목 제외
+                            break
+                
                 # 다양한 셀렉터로 내용 추출 시도
                 content_selectors = [
                     "div.se-main-container",
@@ -157,13 +175,23 @@ def extract_blog_content_requests(url):
                 content = re.sub(r'\s+', ' ', content)
                 content = content.replace('\u200b', '')  # 제로 폭 공백 제거
                 
-                return content
+                # 추출된 제목과 내용을 함께 반환
+                return {
+                    'title': extracted_title,
+                    'content': content
+                }
         
-        return ""
+        return {
+            'title': '',
+            'content': ''
+        }
         
     except Exception as e:
         print(f"블로그 내용 추출 오류 ({url}): {str(e)}", file=sys.stderr)
-        return ""
+        return {
+            'title': '',
+            'content': ''
+        }
 
 def analyze_search_intent(keyword, top_keywords):
     """키워드와 상위 키워드를 바탕으로 검색의도 분석"""
@@ -256,15 +284,21 @@ def analyze_keyword_with_improved_api(keyword):
     for i, url in enumerate(urls):
         print(f"블로그 {i+1} 내용 추출 중...", file=sys.stderr)
         
-        content = extract_blog_content_requests(url)
+        blog_data = extract_blog_content_requests(url)
         
-        if content and len(content) > 100:  # 최소 길이 체크
+        if blog_data and blog_data.get('content') and len(blog_data['content']) > 100:  # 최소 길이 체크
+            content = blog_data['content']
+            extracted_title = blog_data.get('title', '')
+            
             all_text += " " + content
+            
+            # 추출된 제목이 있으면 사용, 없으면 API 제목 사용
+            final_title = extracted_title if extracted_title else (titles[i] if i < len(titles) else f"블로그 {i+1}")
             
             blog_contents.append({
                 "url": url,
-                "title": titles[i] if i < len(titles) else f"블로그 {i+1}",
-                "content": content,  # 전체 내용 저장
+                "title": final_title,
+                "content": content[:500],  # 요약용으로 500자만 저장
                 "length": len(content)
             })
             
