@@ -83,21 +83,24 @@ def get_naver_blogs_with_api(keyword, client_id, client_secret, max_results=3):
                             if 'blog.naver.com/' in original_url:
                                 # 표준 블로그 URL 패턴: https://blog.naver.com/blogId/logNo
                                 parts = original_url.replace('https://blog.naver.com/', '').split('/')
-                                if len(parts) >= 2:
+                                if len(parts) >= 2 and parts[1]:  # logNo가 있는 경우
                                     blog_id = parts[0]
                                     log_no = parts[1].split('?')[0]
                                     processed_url = f"https://blog.naver.com/PostView.naver?blogId={blog_id}&logNo={log_no}"
+                                    print(f"블로그 {i+1}: URL 변환 성공 - {processed_url}", file=sys.stderr)
+                                elif len(parts) >= 1:  # blogId만 있는 경우 (메인 페이지)
+                                    blog_id = parts[0]
+                                    print(f"블로그 {i+1}: 메인 페이지 URL - 최신 글 검색 필요", file=sys.stderr)
+                                    # 메인 페이지 URL도 처리 시도
+                                    processed_url = original_url
                                 else:
                                     print(f"블로그 {i+1}: URL 패턴 인식 실패 - {original_url}", file=sys.stderr)
-                                    # URL 변환에 실패해도 원본 URL로 시도
                                     processed_url = original_url
                             else:
                                 print(f"블로그 {i+1}: 지원하지 않는 URL 패턴 - {original_url}", file=sys.stderr)
-                                # 원본 URL로 시도
                                 processed_url = original_url
                         except Exception as e:
                             print(f"블로그 {i+1}: URL 변환 오류 - {e}", file=sys.stderr)
-                            # 오류가 발생해도 원본 URL로 시도
                             processed_url = original_url
                     
                     naver_urls.append(processed_url)
@@ -199,6 +202,51 @@ def extract_blog_content_requests(url):
                     'title': extracted_title,
                     'content': content
                 }
+        
+        # PostView URL이 아닌 경우 (메인 페이지 등)
+        else:
+            # 메인 페이지에서 최신 글 찾기
+            response = requests.get(url, headers=headers, timeout=10)
+            response.raise_for_status()
+            
+            soup = BeautifulSoup(response.text, 'html.parser')
+            
+            # 메인 페이지에서 최신 글 링크 찾기
+            post_links = []
+            
+            # 다양한 패턴의 블로그 글 링크 찾기
+            link_selectors = [
+                "a[href*='PostView.naver']",
+                "a[href*='/PostView/']",
+                "div.item a",
+                "li.item a",
+                "div.post a"
+            ]
+            
+            for selector in link_selectors:
+                links = soup.select(selector)
+                for link in links:
+                    href = link.get('href')
+                    if href and ('PostView' in href or 'logNo' in href):
+                        if href.startswith('/'):
+                            href = 'https://blog.naver.com' + href
+                        post_links.append(href)
+                        break  # 첫 번째 글만
+                if post_links:
+                    break
+            
+            # 찾은 글이 있으면 재귀적으로 호출
+            if post_links:
+                return extract_blog_content_requests(post_links[0])
+            
+            # 메인 페이지에서 직접 내용 추출
+            content = soup.get_text(strip=True)
+            content = re.sub(r'\s+', ' ', content)
+            
+            return {
+                'title': "블로그 메인 페이지",
+                'content': content[:1000] if content else "내용을 추출할 수 없습니다."
+            }
         
         return {
             'title': '',
