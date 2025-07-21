@@ -220,41 +220,44 @@ def extract_blog_content_web(url):
                         for unwanted in iframe_soup(["script", "style", "nav", "header", "footer", "noscript"]):
                             unwanted.decompose()
                         
-                        # 스마트 에디터의 모든 텍스트 구성요소 순차적으로 추출
-                        # 더 포괄적인 셀렉터 사용
-                        text_selectors = [
-                            'div.se-text',
-                            'div.se-text-paragraph', 
-                            'p',
-                            'div.se-component',
-                            'div.se-component-content',
-                            'span',
-                            'div[data-module="text"]',
-                            '.se-text-paragraph .se-text'
-                        ]
+                        # 스마트 에디터 전체 컨테이너에서 모든 텍스트 추출
+                        # DOM 순서대로 모든 텍스트 노드 추출
+                        main_container = iframe_soup.select_one('div.se-main-container')
+                        if main_container:
+                            # 모든 텍스트 노드를 DOM 순서대로 추출
+                            iframe_content = main_container.get_text(separator=' ', strip=True)
+                            if len(iframe_content) > 2000:  # 더 긴 내용 요구
+                                content = iframe_content
+                                iframe_content_found = True
+                                print(f"iframe 메인 컨테이너에서 {len(content)}자 추출 성공", file=sys.stderr)
+                                break
                         
-                        all_text_elements = []
-                        for selector in text_selectors:
-                            elements = iframe_soup.select(selector)
-                            all_text_elements.extend(elements)
-                        
-                        if all_text_elements:
-                            # 각 텍스트 요소를 순서대로 추출하여 완전한 본문 구성
-                            full_text_parts = []
-                            seen_texts = set()  # 중복 제거
-                            
-                            for elem in all_text_elements:
-                                elem_text = elem.get_text(separator=' ', strip=True)
-                                if elem_text and len(elem_text) > 5 and elem_text not in seen_texts:
-                                    full_text_parts.append(elem_text)
-                                    seen_texts.add(elem_text)
-                            
-                            if full_text_parts:
-                                iframe_content = ' '.join(full_text_parts)
-                                if len(iframe_content) > 1000:  # 충분히 긴 내용
-                                    content = iframe_content
+                        # 대안: 전체 body에서 블로그 포스트 영역만 추출
+                        post_areas = iframe_soup.select('div[id*="post"], article, .post-content, .blog-post')
+                        if post_areas and not iframe_content_found:
+                            for area in post_areas:
+                                area_content = area.get_text(separator=' ', strip=True)
+                                if len(area_content) > len(content):
+                                    content = area_content
                                     iframe_content_found = True
-                                    print(f"iframe 방식으로 {len(content)}자 추출 성공", file=sys.stderr)
+                                    print(f"iframe 포스트 영역에서 {len(content)}자 추출 성공", file=sys.stderr)
+                                    break
+                        
+                        # 최종 대안: 전체 body에서 추출하되 더 정교하게
+                        if not iframe_content_found:
+                            body = iframe_soup.find('body')
+                            if body:
+                                # 더 많은 불필요한 요소들 제거
+                                for unwanted in body(['script', 'style', 'nav', 'header', 'footer', 'noscript', 'aside', 
+                                                    '.gnb', '.lnb', '.navbar', '.menu', '.sidebar', '.comment', 
+                                                    '.ad', '.advertisement', '.banner']):
+                                    unwanted.decompose()
+                                
+                                body_content = body.get_text(separator=' ', strip=True)
+                                if len(body_content) > len(content):
+                                    content = body_content
+                                    iframe_content_found = True
+                                    print(f"iframe 전체 body에서 {len(content)}자 추출", file=sys.stderr)
                                     break
                         
                         # 위 방식이 실패하면 전체 body에서 추출
@@ -277,38 +280,40 @@ def extract_blog_content_web(url):
             print(f"iframe 방식 실패, 기본 방식으로 전환: {e}", file=sys.stderr)
         
         # 2. 기본 방식으로 내용 추출 - 더 완전한 추출
-        if not content:
-            # 스마트 에디터의 모든 텍스트 요소를 순차적으로 추출
-            all_text_elements = soup.select('div.se-text, div.se-text-paragraph, p, div.se-component-content, div.se-main-container')
-            
-            if all_text_elements:
-                # 모든 텍스트 요소를 순서대로 합치기
-                full_content_parts = []
-                for elem in all_text_elements:
-                    elem_text = elem.get_text(separator=' ', strip=True)
-                    if elem_text and len(elem_text) > 10:  # 의미있는 텍스트만
-                        full_content_parts.append(elem_text)
+        if not content or len(content) < 5000:  # 기준을 높여서 완전한 글만 허용
+            # 메인 컨테이너에서 DOM 순서대로 전체 텍스트 추출
+            main_container = soup.select_one('div.se-main-container')
+            if main_container:
+                # 불필요한 요소들 제거
+                for unwanted in main_container(['script', 'style', 'noscript', '.comment', '.ad']):
+                    unwanted.decompose()
                 
-                if full_content_parts:
-                    content = ' '.join(full_content_parts)
+                # DOM 순서 그대로 전체 텍스트 추출
+                main_content = main_container.get_text(separator=' ', strip=True)
+                if len(main_content) > len(content):
+                    content = main_content
+                    print(f"기본 방식으로 {len(content)}자 추출", file=sys.stderr)
             
-            # 그래도 부족하면 기존 방식 시도
-            if not content or len(content) < 500:
-                se_selectors = [
-                    "div.se-main-container",
+            # 여전히 부족하면 다른 컨테이너들 시도
+            if len(content) < 3000:
+                container_selectors = [
                     "div.__se_component_area",
-                    "div.se-component-content"
+                    "div.se-component-content",
+                    "div#postViewArea",
+                    "div.post_ct"
                 ]
                 
-                for selector in se_selectors:
+                for selector in container_selectors:
                     elem = soup.select_one(selector)
                     if elem:
-                        # 스크립트, 스타일 제거
-                        for unwanted in elem(["script", "style", "noscript"]):
+                        # 불필요한 요소들 제거
+                        for unwanted in elem(['script', 'style', 'noscript', '.comment', '.ad']):
                             unwanted.decompose()
+                        
                         elem_content = elem.get_text(separator=' ', strip=True)
-                        if elem_content and len(elem_content) > len(content):
+                        if len(elem_content) > len(content):
                             content = elem_content
+                            print(f"{selector}에서 {len(content)}자 추출", file=sys.stderr)
                             break
         
         # 3. 구형 블로그 에디터 내용 추출
