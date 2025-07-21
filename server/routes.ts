@@ -342,7 +342,7 @@ ${validatedData.businessProfile?.differentiators || '차별화된 방법'}으로
     }
   });
 
-  // Keyword analysis endpoint
+  // Keyword analysis endpoint (Hybrid approach: Web scraping + API)
   app.post("/api/analyze-keyword", async (req, res) => {
     try {
       const { keyword } = req.body;
@@ -355,7 +355,7 @@ ${validatedData.businessProfile?.differentiators || '차별화된 방법'}으로
 
       // 웹 스크래핑 기반 Python 스크립트 실행 (정확한 키워드 매칭)
       const { spawn } = await import('child_process');
-      const pythonProcess = spawn('python3', ['server/scripts/web_scraping_analyzer.py', keyword]);
+      const pythonProcess = spawn('python3', ['server/scripts/hybrid_analyzer.py', keyword]);
 
       let output = '';
       let errorOutput = '';
