@@ -203,9 +203,11 @@ def extract_blog_content_web(url):
                 
                 # 여러 방식으로 iframe URL 시도
                 iframe_urls = [
-                    f"https://blog.naver.com/PostView.naver?blogId={blog_id}&logNo={log_no}&redirect=Dlog&widgetTypeCall=true",
-                    f"https://blog.naver.com/PostView.naver?blogId={blog_id}&logNo={log_no}&categoryNo=&parentCategoryNo=&from=postView",
-                    f"https://blog.naver.com/{blog_id}/{log_no}"
+                    f"https://blog.naver.com/PostView.naver?blogId={blog_id}&logNo={log_no}&redirect=Dlog&widgetTypeCall=true&fromCurrentPage=true",
+                    f"https://blog.naver.com/PostView.naver?blogId={blog_id}&logNo={log_no}&parentCategoryNo=&categoryNo=&viewDate=&isShowPopularPosts=false&from=postView",
+                    f"https://blog.naver.com/PostView.naver?blogId={blog_id}&logNo={log_no}",
+                    f"https://blog.naver.com/{blog_id}/{log_no}",
+                    url  # 원본 URL도 시도
                 ]
                 
                 iframe_content_found = False
@@ -252,29 +254,67 @@ def extract_blog_content_web(url):
                                     best_length = len(container_text)
                                     print(f"iframe {container_selector}에서 {best_length}자 발견", file=sys.stderr)
                         
-                        # 2. se-main-container 내부의 모든 텍스트 컴포넌트를 개별 추출 후 결합
+                        # 2. 더 포괄적인 텍스트 추출 - 모든 텍스트 노드 수집
                         main_container = iframe_soup.select_one('div.se-main-container')
                         if main_container:
-                            # 모든 텍스트 컴포넌트 개별 추출
-                            text_components = main_container.select('div.se-component, div.se-text, p, span')
-                            combined_text_parts = []
+                            # 스크롤 트리거 요소들 제거 (동적 로딩 방지)
+                            for lazy_elem in main_container.select('[data-lazy], .lazy-load, .scroll-trigger'):
+                                lazy_elem.decompose()
                             
-                            for component in text_components:
-                                component_text = component.get_text(separator=' ', strip=True)
-                                if component_text and len(component_text) > 10:  # 의미있는 텍스트만
-                                    combined_text_parts.append(component_text)
+                            # 모든 텍스트가 들어있을 수 있는 요소들을 광범위하게 수집
+                            all_text_selectors = [
+                                'div.se-component',
+                                'div.se-text', 
+                                'div.se-text-paragraph',
+                                'div[data-module]',
+                                'p', 'span', 'div',
+                                '.se-text-paragraph',
+                                '.se-component-content',
+                                '.post-content',
+                                '.post-body'
+                            ]
                             
-                            if combined_text_parts:
-                                combined_text = ' '.join(combined_text_parts)
+                            all_text_parts = []
+                            processed_texts = set()  # 중복 방지
+                            
+                            for selector in all_text_selectors:
+                                elements = main_container.select(selector)
+                                for elem in elements:
+                                    # 하위 요소 없이 직접 텍스트만 가진 요소 우선
+                                    elem_text = elem.get_text(separator=' ', strip=True)
+                                    
+                                    # 의미있는 길이의 텍스트만 수집
+                                    if elem_text and len(elem_text) > 20:
+                                        # 이미 포함된 텍스트인지 확인 (부분 문자열 체크)
+                                        is_duplicate = False
+                                        for existing_text in processed_texts:
+                                            if elem_text in existing_text or existing_text in elem_text:
+                                                if len(elem_text) > len(existing_text):
+                                                    # 더 긴 텍스트로 교체
+                                                    processed_texts.discard(existing_text)
+                                                    break
+                                                else:
+                                                    is_duplicate = True
+                                                    break
+                                        
+                                        if not is_duplicate:
+                                            processed_texts.add(elem_text)
+                                            all_text_parts.append(elem_text)
+                            
+                            if all_text_parts:
+                                # 텍스트 길이 순으로 정렬하여 긴 텍스트 우선
+                                all_text_parts.sort(key=len, reverse=True)
                                 
-                                # 중복 문장 제거
+                                combined_text = ' '.join(all_text_parts)
+                                
+                                # 문장 단위 중복 제거
                                 sentences = combined_text.split('. ')
                                 unique_sentences = []
                                 seen_sentences = set()
                                 
                                 for sentence in sentences:
                                     sentence_clean = sentence.strip()
-                                    if len(sentence_clean) > 10 and sentence_clean not in seen_sentences:
+                                    if len(sentence_clean) > 15 and sentence_clean not in seen_sentences:
                                         unique_sentences.append(sentence_clean)
                                         seen_sentences.add(sentence_clean)
                                 
@@ -286,7 +326,7 @@ def extract_blog_content_web(url):
                                 if len(combined_text) > best_length:
                                     best_content = combined_text
                                     best_length = len(combined_text)
-                                    print(f"iframe 컴포넌트 결합(중복제거)에서 {best_length}자 발견", file=sys.stderr)
+                                    print(f"iframe 포괄적 텍스트 수집에서 {best_length}자 발견", file=sys.stderr)
                         
                         # 충분히 긴 내용이 있으면 사용
                         if best_length > 1000:
@@ -375,29 +415,58 @@ def extract_blog_content_web(url):
                         best_length = len(container_text)
                         print(f"기본 방식 {container_selector}에서 {best_length}자 발견", file=sys.stderr)
             
-            # 2. se-main-container 내부의 모든 텍스트 컴포넌트를 개별 추출 후 결합
+            # 2. 기본 방식에서도 포괄적 텍스트 추출
             main_container = soup.select_one('div.se-main-container')
             if main_container:
-                # 모든 텍스트 컴포넌트 개별 추출
-                text_components = main_container.select('div.se-component, div.se-text, p, span')
-                combined_text_parts = []
+                # 모든 텍스트가 들어있을 수 있는 요소들을 광범위하게 수집
+                all_text_selectors = [
+                    'div.se-component',
+                    'div.se-text', 
+                    'div.se-text-paragraph',
+                    'div[data-module]',
+                    'p', 'span', 'div',
+                    '.se-text-paragraph',
+                    '.se-component-content',
+                    '.post-content',
+                    '.post-body'
+                ]
                 
-                for component in text_components:
-                    component_text = component.get_text(separator=' ', strip=True)
-                    if component_text and len(component_text) > 10:  # 의미있는 텍스트만
-                        combined_text_parts.append(component_text)
+                all_text_parts = []
+                processed_texts = set()
                 
-                if combined_text_parts:
-                    combined_text = ' '.join(combined_text_parts)
+                for selector in all_text_selectors:
+                    elements = main_container.select(selector)
+                    for elem in elements:
+                        elem_text = elem.get_text(separator=' ', strip=True)
+                        
+                        if elem_text and len(elem_text) > 20:
+                            # 중복 체크
+                            is_duplicate = False
+                            for existing_text in processed_texts:
+                                if elem_text in existing_text or existing_text in elem_text:
+                                    if len(elem_text) > len(existing_text):
+                                        processed_texts.discard(existing_text)
+                                        break
+                                    else:
+                                        is_duplicate = True
+                                        break
+                            
+                            if not is_duplicate:
+                                processed_texts.add(elem_text)
+                                all_text_parts.append(elem_text)
+                
+                if all_text_parts:
+                    all_text_parts.sort(key=len, reverse=True)
+                    combined_text = ' '.join(all_text_parts)
                     
-                    # 중복 문장 제거
+                    # 문장 단위 중복 제거
                     sentences = combined_text.split('. ')
                     unique_sentences = []
                     seen_sentences = set()
                     
                     for sentence in sentences:
                         sentence_clean = sentence.strip()
-                        if len(sentence_clean) > 10 and sentence_clean not in seen_sentences:
+                        if len(sentence_clean) > 15 and sentence_clean not in seen_sentences:
                             unique_sentences.append(sentence_clean)
                             seen_sentences.add(sentence_clean)
                     
@@ -409,14 +478,126 @@ def extract_blog_content_web(url):
                     if len(combined_text) > best_length:
                         best_content = combined_text
                         best_length = len(combined_text)
-                        print(f"기본 방식 컴포넌트 결합(중복제거)에서 {best_length}자 발견", file=sys.stderr)
+                        print(f"기본 방식 포괄적 텍스트 수집에서 {best_length}자 발견", file=sys.stderr)
             
             # 최고 품질 내용 사용
             if best_length > len(content or ""):
                 content = best_content
                 print(f"기본 방식 최고 품질 {best_length}자 추출 완료", file=sys.stderr)
         
-        # 3. 구형 블로그 에디터 내용 추출
+        # 3. Selenium으로 동적 콘텐츠 완전 로딩 후 추출
+        if not content or len(content) < 8000:
+            try:
+                from selenium import webdriver
+                from selenium.webdriver.chrome.options import Options
+                from selenium.webdriver.common.by import By
+                from selenium.webdriver.support.ui import WebDriverWait
+                from selenium.webdriver.support import expected_conditions as EC
+                
+                chrome_options = Options()
+                chrome_options.add_argument('--headless')
+                chrome_options.add_argument('--no-sandbox')
+                chrome_options.add_argument('--disable-dev-shm-usage')
+                chrome_options.add_argument('--disable-gpu')
+                chrome_options.add_argument('--window-size=1920,1080')
+                
+                driver = webdriver.Chrome(options=chrome_options)
+                driver.get(url)
+                
+                # 페이지 완전 로딩 대기
+                time.sleep(4)
+                
+                # 스크롤을 통한 지연 로딩 콘텐츠 활성화
+                driver.execute_script("window.scrollTo(0, document.body.scrollHeight);")
+                time.sleep(2)
+                driver.execute_script("window.scrollTo(0, 0);")
+                time.sleep(2)
+                
+                # iframe 처리
+                try:
+                    iframe = driver.find_element(By.ID, "mainFrame")
+                    driver.switch_to.frame(iframe)
+                    time.sleep(2)
+                    
+                    # 다시 스크롤로 모든 콘텐츠 로딩
+                    driver.execute_script("window.scrollTo(0, document.body.scrollHeight);")
+                    time.sleep(2)
+                    driver.execute_script("window.scrollTo(0, 0);")
+                    time.sleep(1)
+                    
+                except:
+                    pass
+                
+                # 완전히 로딩된 페이지에서 HTML 추출
+                selenium_html = driver.page_source
+                driver.quit()
+                
+                selenium_soup = BeautifulSoup(selenium_html, 'html.parser')
+                
+                # 포괄적 텍스트 추출
+                main_container = selenium_soup.select_one('div.se-main-container')
+                if main_container:
+                    all_text_selectors = [
+                        'div.se-component',
+                        'div.se-text', 
+                        'div.se-text-paragraph',
+                        'div[data-module]',
+                        'p', 'span', 'div',
+                        '.se-text-paragraph',
+                        '.se-component-content'
+                    ]
+                    
+                    all_text_parts = []
+                    processed_texts = set()
+                    
+                    for selector in all_text_selectors:
+                        elements = main_container.select(selector)
+                        for elem in elements:
+                            elem_text = elem.get_text(separator=' ', strip=True)
+                            
+                            if elem_text and len(elem_text) > 25:
+                                is_duplicate = False
+                                for existing_text in processed_texts:
+                                    if elem_text in existing_text or existing_text in elem_text:
+                                        if len(elem_text) > len(existing_text):
+                                            processed_texts.discard(existing_text)
+                                            break
+                                        else:
+                                            is_duplicate = True
+                                            break
+                                
+                                if not is_duplicate:
+                                    processed_texts.add(elem_text)
+                                    all_text_parts.append(elem_text)
+                    
+                    if all_text_parts:
+                        all_text_parts.sort(key=len, reverse=True)
+                        selenium_content = ' '.join(all_text_parts)
+                        
+                        # 문장 단위 중복 제거
+                        sentences = selenium_content.split('. ')
+                        unique_sentences = []
+                        seen_sentences = set()
+                        
+                        for sentence in sentences:
+                            sentence_clean = sentence.strip()
+                            if len(sentence_clean) > 20 and sentence_clean not in seen_sentences:
+                                unique_sentences.append(sentence_clean)
+                                seen_sentences.add(sentence_clean)
+                        
+                        selenium_content = '. '.join(unique_sentences)
+                        selenium_content = re.sub(r'\s+', ' ', selenium_content)
+                        selenium_content = selenium_content.replace('\u200b', '')
+                        selenium_content = selenium_content.replace('\n', '')
+                        
+                        if len(selenium_content) > len(content):
+                            content = selenium_content
+                            print(f"Selenium 동적 로딩으로 {len(content)}자 추출 성공", file=sys.stderr)
+                
+            except Exception as e:
+                print(f"Selenium 추출 실패: {e}", file=sys.stderr)
+        
+        # 4. 구형 블로그 에디터 내용 추출
         if not content:
             old_selectors = [
                 "div#postViewArea",
