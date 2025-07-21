@@ -8,13 +8,12 @@ import ContentForm from "@/components/column/content-form";
 import BusinessProfileForm from "@/components/column/business-profile-form";
 import PdfUpload from "@/components/column/pdf-upload";
 import QuickActions from "@/components/column/quick-actions";
-import KeywordAnalysisComponent from "@/components/column/keyword-analysis";
-import ProgressSteps from "@/components/column/progress-steps";
+
 import GeneratedContent from "@/components/column/generated-content";
 import type { ColumnData, BusinessProfile, KeywordAnalysis, GeneratedColumn } from "@/lib/types";
 
 export default function ColumnGenerator() {
-  const [currentStep, setCurrentStep] = useState(1);
+
   const [isGenerating, setIsGenerating] = useState(false);
   const [pdfContent, setPdfContent] = useState("");
   const { toast } = useToast();
@@ -45,7 +44,6 @@ export default function ColumnGenerator() {
   });
 
   const [generatedColumn, setGeneratedColumn] = useState<GeneratedColumn | null>(null);
-  const [keywordAnalysis, setKeywordAnalysis] = useState<KeywordAnalysis | null>(null);
 
   // Load data from localStorage on component mount
   useEffect(() => {
@@ -266,9 +264,7 @@ export default function ColumnGenerator() {
       }
     });
     setGeneratedColumn(null);
-    setKeywordAnalysis(null);
     setPdfContent('');
-    setCurrentStep(1);
 
     toast({
       title: "모든 입력이 초기화되었습니다",
@@ -282,14 +278,7 @@ export default function ColumnGenerator() {
     });
   };
 
-  const analyzeKeywords = () => {
-    if (generatedColumn) {
-      setKeywordAnalysis(generatedColumn.keywordAnalysis);
-      toast({
-        title: "키워드 분석이 새로고침되었습니다",
-      });
-    }
-  };
+
 
   return (
     <div className="flex-1 flex flex-col overflow-hidden">
@@ -300,12 +289,7 @@ export default function ColumnGenerator() {
           <p className="text-sm text-slate-500">AI를 활용한 전문 칼럼 자동 생성</p>
         </div>
         <div className="flex items-center space-x-4">
-          {/* Progress Indicator */}
-          <div className="flex items-center space-x-2 bg-slate-100 px-3 py-1.5 rounded-full">
-            <div className="w-2 h-2 bg-primary rounded-full"></div>
-            <span className="text-sm font-medium text-slate-700">{currentStep}단계</span>
-            <span className="text-xs text-slate-500">/ 3단계</span>
-          </div>
+
           <Button onClick={saveProgress} disabled={isGenerating}>
             <Save className="w-4 h-4 mr-2" />
             저장
@@ -347,12 +331,7 @@ export default function ColumnGenerator() {
                 isGenerating={isGenerating}
               />
 
-              <KeywordAnalysisComponent
-                analysis={keywordAnalysis}
-                onRefresh={analyzeKeywords}
-              />
 
-              <ProgressSteps currentStep={currentStep} />
 
               <GeneratedContent
                 content={generatedColumn?.content || ''}
