@@ -464,16 +464,98 @@ def analyze_word_frequency(content, keyword):
     return [{"word": word, "count": count} for word, count in top_words]
 
 def analyze_search_intent(keyword, word_frequency):
-    """검색 의도 분석"""
+    """키워드와 빈도 분석을 통한 검색 의도 심층 분석"""
     if not word_frequency:
-        return f"'{keyword}' 관련 정보 탐색 의도"
+        return f"'{keyword}' 관련 기본 정보를 찾고 있는 것으로 보입니다."
     
-    top_words = [item['word'] for item in word_frequency[:5]]
-    if top_words:
-        top_words_str = ', '.join(top_words)
-        return f"'{keyword}' 관련 정보를 찾고 있으며, 특히 {top_words_str} 등에 관심이 있어 보입니다."
+    # 키워드별 의도 카테고리 분류
+    intent_categories = {
+        "문제해결": ["극복", "해결", "치료", "개선", "방법", "도움", "상담", "지원"],
+        "학습욕구": ["학원", "수업", "강의", "교육", "훈련", "연습", "코칭", "피드백"],
+        "감정관리": ["불안", "긴장", "공포", "두려움", "걱정", "스트레스", "마음"],
+        "성과지향": ["자신감", "성공", "합격", "효과", "변화", "향상", "발전", "성취"],
+        "실용정보": ["면접", "취업", "발표", "말하기", "소통", "표현", "전달"],
+        "체험후기": ["후기", "경험", "느낌", "만족", "추천", "선택", "결정"]
+    }
     
-    return f"'{keyword}' 관련 정보 탐색 의도"
+    # 각 카테고리별 점수 계산
+    category_scores = {}
+    total_word_count = sum(item['count'] for item in word_frequency)
+    
+    for category, keywords in intent_categories.items():
+        score = 0
+        matched_words = []
+        
+        for freq_item in word_frequency:
+            word = freq_item['word']
+            count = freq_item['count']
+            
+            for intent_keyword in keywords:
+                if intent_keyword in word:
+                    score += count
+                    if word not in matched_words:
+                        matched_words.append(word)
+                    break
+        
+        if score > 0:
+            category_scores[category] = {
+                'score': score,
+                'percentage': round((score / total_word_count) * 100, 1),
+                'words': matched_words[:3]  # 상위 3개만
+            }
+    
+    # 가장 높은 점수의 카테고리들 찾기
+    if not category_scores:
+        return f"'{keyword}' 관련 일반적인 정보 탐색 의도로 보입니다."
+    
+    # 점수 순으로 정렬
+    sorted_categories = sorted(category_scores.items(), key=lambda x: x[1]['score'], reverse=True)
+    
+    # 의도 분석 결과 생성
+    primary_intent = sorted_categories[0]
+    primary_category = primary_intent[0]
+    primary_data = primary_intent[1]
+    
+    # 검색 의도 텍스트 생성
+    intent_texts = {
+        "문제해결": f"'{keyword}' 문제를 직접 해결하고 싶어하는 적극적 해결 의도",
+        "학습욕구": f"'{keyword}' 관련 체계적 학습을 통한 실력 향상 의도", 
+        "감정관리": f"'{keyword}' 관련 감정적 어려움을 관리하고 싶은 의도",
+        "성과지향": f"'{keyword}' 분야에서 구체적 성과를 얻고자 하는 목표 지향 의도",
+        "실용정보": f"'{keyword}' 관련 실무에 바로 적용 가능한 정보 탐색 의도",
+        "체험후기": f"'{keyword}' 관련 실제 경험담과 후기를 통한 정보 수집 의도"
+    }
+    
+    main_intent = intent_texts.get(primary_category, f"'{keyword}' 관련 정보 탐색")
+    
+    # 부가 의도 추가 (2순위가 있고 점수가 의미있을 때)
+    additional_info = ""
+    if len(sorted_categories) > 1:
+        secondary_intent = sorted_categories[1]
+        secondary_category = secondary_intent[0]
+        secondary_percentage = secondary_intent[1]['percentage']
+        
+        if secondary_percentage > 10:  # 10% 이상일 때만 언급
+            additional_texts = {
+                "문제해결": "구체적인 해결책 모색",
+                "학습욕구": "체계적 학습 방법 탐색", 
+                "감정관리": "심리적 부담 완화 방법",
+                "성과지향": "실질적 성과 달성",
+                "실용정보": "실무 적용 가능한 정보",
+                "체험후기": "실제 사용자 경험"
+            }
+            
+            secondary_text = additional_texts.get(secondary_category, "부가적 정보")
+            additional_info = f", 동시에 {secondary_text}에도 관심을 보이고 있습니다"
+    
+    # 핵심 키워드 언급
+    key_words = primary_data['words']
+    if key_words:
+        key_words_text = f" (핵심: {', '.join(key_words[:2])})"
+    else:
+        key_words_text = ""
+    
+    return main_intent + additional_info + key_words_text
 
 def create_empty_result(keyword):
     """빈 결과 생성"""
