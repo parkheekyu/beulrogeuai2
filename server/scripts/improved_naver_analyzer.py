@@ -15,8 +15,8 @@ from bs4 import BeautifulSoup
 def get_naver_blogs_with_api(keyword, client_id, client_secret, max_results=3):
     """네이버 통합검색 API를 사용해서 블로그 URL들을 가져오기 (웹 검색과 동일한 결과)"""
     try:
-        # 통합검색 API로 변경하여 실제 웹 검색과 동일한 결과 추출
-        enc_text = urllib.parse.quote(keyword)
+        # 통합검색 API로 변경하여 실제 웹 검색과 동일한 결과 추출 (정확한 키워드 매칭)
+        enc_text = urllib.parse.quote(f'"{keyword}"')  # 따옴표로 감싸서 정확한 매칭
         
         # 통합검색 API 사용 (실제 네이버 검색과 동일한 알고리즘)
         url_webkr = f"https://openapi.naver.com/v1/search/webkr?query={enc_text}&display=100&sort=sim&start=1"
