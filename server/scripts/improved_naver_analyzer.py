@@ -13,28 +13,18 @@ from collections import Counter
 from bs4 import BeautifulSoup
 
 def get_naver_blogs_with_api(keyword, client_id, client_secret, max_results=3):
-    """네이버 검색 API를 사용해서 블로그 URL들을 가져오기"""
+    """네이버 통합검색 API를 사용해서 블로그 URL들을 가져오기 (웹 검색과 동일한 결과)"""
     try:
-        # 여러 검색 방식으로 시도하여 통합검색 결과와 매칭
+        # 통합검색 API로 변경하여 실제 웹 검색과 동일한 결과 추출
         enc_text = urllib.parse.quote(keyword)
-        quoted_keyword = urllib.parse.quote(f'"{keyword}"')
         
-        # 첫 번째 시도: 정확한 키워드 매칭
-        url_exact = f"https://openapi.naver.com/v1/search/blog?query={quoted_keyword}&display=50&sort=sim&start=1"
+        # 통합검색 API 사용 (실제 네이버 검색과 동일한 알고리즘)
+        url_webkr = f"https://openapi.naver.com/v1/search/webkr?query={enc_text}&display=100&sort=sim&start=1"
         
-        # 두 번째 시도: 일반 키워드 검색  
-        url_general = f"https://openapi.naver.com/v1/search/blog?query={enc_text}&display=50&sort=sim&start=1"
+        print(f"통합검색 API 사용:", file=sys.stderr)
+        print(f"  URL: {url_webkr}", file=sys.stderr)
         
-        # 세 번째 시도: 최신순으로도 검색
-        url_recent = f"https://openapi.naver.com/v1/search/blog?query={enc_text}&display=50&sort=date&start=1"
-        
-        print(f"다중 검색 시도:", file=sys.stderr)
-        print(f"  정확매칭: {url_exact}", file=sys.stderr)
-        print(f"  일반검색: {url_general}", file=sys.stderr) 
-        print(f"  최신순: {url_recent}", file=sys.stderr)
-        
-        # 첫 번째로 정확 매칭 시도
-        url = url_exact
+        url = url_webkr
         
         print(f"네이버 API 요청 URL: {url}", file=sys.stderr)
         
@@ -55,49 +45,22 @@ def get_naver_blogs_with_api(keyword, client_id, client_secret, max_results=3):
             titles = []
             postdates = []
             
-            print(f"정확매칭 검색 결과: {len(data['items'])}개", file=sys.stderr)
+            print(f"통합검색 결과: {len(data['items'])}개", file=sys.stderr)
             
-            # 정확매칭 결과에서 키워드가 제목에 포함된 블로그 찾기
-            exact_matches = []
-            partial_matches = []
-            
+            # 통합검색 결과에서 블로그만 필터링
+            blog_items = []
             for item in data['items']:
+                if 'blog.naver' in item['link']:
+                    blog_items.append(item)
+            
+            print(f"블로그 필터링 결과: {len(blog_items)}개", file=sys.stderr)
+            
+            # 상위 3개 블로그 선택
+            selected_items = blog_items[:max_results]
+            print(f"최종 선택: {len(selected_items)}개", file=sys.stderr)
+            for i, item in enumerate(selected_items):
                 clean_title = re.sub(r'<[^>]*>', '', item['title'])
-                clean_desc = re.sub(r'<[^>]*>', '', item['description'])
-                
-                # 제목에 키워드가 정확히 포함된 경우
-                if keyword in clean_title:
-                    exact_matches.append(item)
-                # 설명에 키워드가 포함된 경우
-                elif keyword in clean_desc:
-                    partial_matches.append(item)
-            
-            print(f"제목 정확매칭: {len(exact_matches)}개, 설명매칭: {len(partial_matches)}개", file=sys.stderr)
-            
-            # 정확매칭이 3개 이상이면 그것 사용, 아니면 일반 검색으로 재시도
-            if len(exact_matches) >= max_results:
-                selected_items = exact_matches[:max_results]
-                print("정확매칭 결과 사용", file=sys.stderr)
-                for i, item in enumerate(selected_items):
-                    clean_title = re.sub(r'<[^>]*>', '', item['title'])
-                    print(f"  선택 {i+1}: {clean_title}", file=sys.stderr)
-            else:
-                # 일반 검색으로 재시도
-                print("정확매칭 부족, 일반 검색으로 재시도", file=sys.stderr)
-                url_general = f"https://openapi.naver.com/v1/search/blog?query={enc_text}&display=50&sort=sim&start=1"
-                
-                request_general = urllib.request.Request(url_general)
-                request_general.add_header("X-Naver-Client-Id", client_id)
-                request_general.add_header("X-Naver-Client-Secret", client_secret)
-                
-                response_general = urllib.request.urlopen(request_general)
-                if response_general.getcode() == 200:
-                    data_general = json.loads(response_general.read().decode('utf-8'))
-                    selected_items = data_general['items'][:max_results]
-                    print(f"일반검색 결과 사용: {len(selected_items)}개", file=sys.stderr)
-                    for i, item in enumerate(selected_items):
-                        clean_title = re.sub(r'<[^>]*>', '', item['title'])
-                        print(f"  선택 {i+1}: {clean_title}", file=sys.stderr)
+                print(f"  선택 {i+1}: {clean_title}", file=sys.stderr)
             
             # 선택된 블로그들 처리
             for i, item in enumerate(selected_items):
