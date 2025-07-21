@@ -87,7 +87,8 @@ def get_naver_blogs_with_api(keyword, client_id, client_secret, max_results=3):
                     # HTML 태그 제거
                     title = re.sub(r'<[^>]*>', '', item['title'])
                     titles.append(title)
-                    postdates.append(item['postdate'])
+                    # postdate가 없을 수 있음
+                    postdates.append(item.get('postdate', '날짜 정보 없음'))
             
             return naver_urls[:max_results], titles[:max_results], postdates[:max_results]
         else:
