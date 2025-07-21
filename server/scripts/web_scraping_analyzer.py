@@ -32,49 +32,79 @@ def get_naver_blogs_from_web_search(keyword, max_results=3):
         # 블로그 검색 결과 찾기
         blog_items = []
         
-        # 다양한 셀렉터로 블로그 결과 찾기 (PostView 링크만 우선 검색)
+        # 네이버 블로그 검색 결과를 순서대로 찾기
+        # 실제 검색 결과 순서를 유지하기 위해 더 정확한 셀렉터 사용
         selectors = [
-            'a[href*="PostView.naver"]',
-            'div.total_wrap div.detail_box a[href*="blog.naver"]',
-            'li.bx a[href*="blog.naver"]',
-            'div.api_subject_bx a[href*="blog.naver"]',
-            'div.total_group a[href*="blog.naver"]'
+            'li.bx',  # 검색 결과 항목
+            'div.total_wrap',  # 통합검색 결과
+            'div.detail_box'   # 상세 결과
         ]
         
         for selector in selectors:
-            elements = soup.select(selector)
-            if elements:
-                print(f"발견된 블로그 링크: {len(elements)}개 (셀렉터: {selector})", file=sys.stderr)
-                for elem in elements[:max_results * 3]:  # 여유분 확보
-                    href = elem.get('href')
-                    if href and 'blog.naver' in href:
-                        # PostView 링크가 아닌 경우 스킵
-                        if 'PostView.naver' not in href and selector == 'a[href*="PostView.naver"]':
+            result_items = soup.select(selector)
+            if result_items:
+                print(f"발견된 검색 결과: {len(result_items)}개 (셀렉터: {selector})", file=sys.stderr)
+                
+                for item in result_items:
+                    # 각 검색 결과에서 블로그 링크 찾기
+                    blog_links = item.select('a[href*="blog.naver"]')
+                    
+                    for link in blog_links:
+                        href = link.get('href')
+                        if not href or 'blog.naver' not in href:
                             continue
-                            
-                        # 제목 추출 - 부모 요소에서 찾기
-                        title_elem = elem.find('span') or elem.get_text(strip=True)
-                        if not title_elem:
-                            # 부모 요소에서 제목 찾기
-                            parent = elem.parent
-                            if parent:
-                                title_elem = parent.find('a') or parent
                         
-                        title = title_elem.get_text(strip=True) if hasattr(title_elem, 'get_text') else str(title_elem).strip()
+                        # 제목 추출 - 검색 결과에서 제목 찾기
+                        title = ""
+                        
+                        # 다양한 방법으로 제목 추출
+                        title_selectors = [
+                            '.total_tit',
+                            '.api_txt_lines.total_tit',
+                            '.sh_blog_title',
+                            '.title',
+                            '.bx_tit'
+                        ]
+                        
+                        for title_sel in title_selectors:
+                            title_elem = item.select_one(title_sel)
+                            if title_elem:
+                                title = title_elem.get_text(strip=True)
+                                break
+                        
+                        # 제목이 없으면 링크 텍스트 사용
+                        if not title:
+                            title = link.get_text(strip=True)
+                        
+                        # 제목에서 HTML 태그 제거
+                        title = re.sub(r'<[^>]*>', '', title)
                         
                         # 검색 키워드와 관련성 체크
-                        title_lower = title.lower()
-                        keyword_lower = keyword.lower()
-                        
-                        # 키워드가 제목에 포함되는지 확인 (정확한 매칭)
-                        if (title and len(title) > 3 and '더보기' not in title and 
-                            (keyword_lower in title_lower or 
-                             any(word in title_lower for word in keyword_lower.split() if len(word) > 1))):
-                            blog_items.append({
-                                'url': href,
-                                'title': title
-                            })
-                break
+                        if (title and len(title) > 3 and '더보기' not in title and
+                            '...' not in title and title != '네이버 블로그'):
+                            
+                            title_lower = title.lower()
+                            keyword_lower = keyword.lower()
+                            
+                            # 키워드가 제목에 포함되는지 확인
+                            if (keyword_lower in title_lower or 
+                                any(word in title_lower for word in keyword_lower.split() if len(word) > 1)):
+                                blog_items.append({
+                                    'url': href,
+                                    'title': title
+                                })
+                                
+                                # 3개 이상 찾으면 충분
+                                if len(blog_items) >= max_results * 2:
+                                    break
+                    
+                    # 3개 이상 찾으면 충분
+                    if len(blog_items) >= max_results * 2:
+                        break
+                
+                # 블로그 결과를 찾았으면 다른 셀렉터는 시도하지 않음
+                if blog_items:
+                    break
         
         # 중복 제거 및 상위 결과 선택
         unique_blogs = []
@@ -111,15 +141,14 @@ def get_naver_blogs_from_web_search(keyword, max_results=3):
                     'title': item['title']
                 })
                 seen_urls.add(url)
-                
-                if len(unique_blogs) >= max_results:
-                    break
         
-        print(f"최종 선택된 블로그: {len(unique_blogs)}개", file=sys.stderr)
-        for i, blog in enumerate(unique_blogs):
+        # 상위 3개만 선택
+        selected_blogs = unique_blogs[:max_results]
+        print(f"최종 선택된 블로그: {len(selected_blogs)}개", file=sys.stderr)
+        for i, blog in enumerate(selected_blogs):
             print(f"  {i+1}위: {blog['title']}", file=sys.stderr)
         
-        return unique_blogs[:max_results]
+        return selected_blogs
         
     except Exception as e:
         print(f"웹 스크래핑 오류: {str(e)}", file=sys.stderr)
