@@ -266,7 +266,7 @@ export default function KeywordAnalyzer() {
                     키워드 빈도 분석 ({analysisResult.word_frequency.length}개 단어)
                   </CardTitle>
                   <CardDescription>
-                    네이버 블로그 상위 3개 글에서 추출한 단어들을 빈도수 순으로 정렬했습니다
+                    네이버 블로그 최신 3개 글에서 추출한 단어들을 빈도수 순으로 정렬했습니다
                   </CardDescription>
                 </CardHeader>
                 <CardContent>
@@ -422,7 +422,7 @@ export default function KeywordAnalyzer() {
                     분석된 블로그 글 ({analysisResult?.blog_contents?.length || 0}개)
                   </CardTitle>
                   <CardDescription>
-                    키워드 분석에 사용된 네이버 블로그 글들입니다
+                    키워드 분석에 사용된 네이버 블로그 최신 글들입니다
                   </CardDescription>
                 </CardHeader>
                 <CardContent>

@@ -16,7 +16,7 @@ def get_naver_blogs_with_api(keyword, client_id, client_secret, max_results=3):
     """네이버 검색 API를 사용해서 블로그 URL들을 가져오기"""
     try:
         enc_text = urllib.parse.quote(keyword)
-        url = f"https://openapi.naver.com/v1/search/blog?query={enc_text}&display={max_results * 3}&sort=sim"
+        url = f"https://openapi.naver.com/v1/search/blog?query={enc_text}&display={max_results * 3}&sort=date"
         
         request = urllib.request.Request(url)
         request.add_header("X-Naver-Client-Id", client_id)
