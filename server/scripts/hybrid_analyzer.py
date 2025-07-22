@@ -85,98 +85,191 @@ def analyze_keyword_hybrid(keyword):
         return create_empty_result(keyword)
 
 def get_top_3_blog_urls(keyword):
-    """웹 스크래핑으로 상위 3개 블로그 URL과 제목 확보"""
+    """웹 스크래핑으로 상위 3개 블로그 URL과 제목 확보 - 개선된 다중 전략"""
+    
+    # 다중 검색 전략 (lablog 방식 참고)
+    search_strategies = [
+        (f'"{keyword}"', "정확한 매칭"),
+        (keyword, "일반 검색"),
+        (keyword.replace(' ', '+'), "플러스 연결 검색")
+    ]
+    
+    headers = {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+        'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8',
+        'Accept-Language': 'ko-KR,ko;q=0.8,en-US;q=0.5,en;q=0.3',
+        'Accept-Encoding': 'gzip, deflate',
+        'Connection': 'keep-alive'
+    }
+    
+    blog_items = []
+    
+    for search_keyword, strategy_name in search_strategies:
+        if len(blog_items) >= 3:
+            break
+            
+        try:
+            quoted_keyword = urllib.parse.quote(search_keyword)
+            search_url = f"https://search.naver.com/search.naver?where=view&sm=tab_jum&query={quoted_keyword}"
+            print(f"웹 스크래핑 URL: {search_url}", file=sys.stderr)
+            
+            response = requests.get(search_url, headers=headers, timeout=15)
+            response.raise_for_status()
+            
+            soup = BeautifulSoup(response.text, 'html.parser')
+            
+            # 순서를 유지하면서 블로그 링크 찾기
+            found_in_this_strategy = []
+            
+            # 더 정확한 순서 유지를 위해 모든 블로그 링크를 먼저 찾기
+            all_blog_links = soup.find_all('a', href=lambda x: x and 'blog.naver.com' in x)
+            
+            for link in all_blog_links:
+                if len(blog_items) + len(found_in_this_strategy) >= 3:
+                    break
+                    
+                href = link.get('href', '')
+                title = link.get_text(strip=True)
+                
+                # URL을 PostView 형태로 변환
+                postview_url = convert_to_postview_format(href)
+                if not postview_url:
+                    continue
+                
+                # 제목 품질 검사
+                if (title and len(title) > 5 and 
+                    '더보기' not in title and '...' not in title and
+                    title != '네이버 블로그' and len(title) < 200):
+                    
+                    # 키워드 연관성 체크
+                    title_lower = title.lower()
+                    keyword_lower = keyword.lower()
+                    
+                    # 키워드 포함 여부 확인 (더 관대하게)
+                    keyword_words = [w for w in keyword_lower.split() if len(w) > 1]
+                    has_keyword = (
+                        keyword_lower in title_lower or
+                        any(word in title_lower for word in keyword_words) or
+                        # 부분 매칭도 허용
+                        any(word in title_lower for word in keyword_lower if len(word) > 2)
+                    )
+                    
+                    if has_keyword:
+                        # 중복 URL 제거
+                        if not any(item['url'] == postview_url for item in blog_items + found_in_this_strategy):
+                            found_in_this_strategy.append({
+                                'url': postview_url,
+                                'title': clean_title(title),
+                                'rank': len(blog_items) + len(found_in_this_strategy) + 1,
+                                'strategy': strategy_name
+                            })
+                            
+                            print(f"발견: {len(blog_items) + len(found_in_this_strategy)}위 - {title} ({strategy_name})", file=sys.stderr)
+            
+            # 이 전략에서 찾은 블로그들을 전체 목록에 추가
+            blog_items.extend(found_in_this_strategy)
+            
+            if found_in_this_strategy:
+                print(f"{strategy_name}에서 {len(found_in_this_strategy)}개 추가 발견", file=sys.stderr)
+                
+        except Exception as e:
+            print(f"검색 전략 '{strategy_name}' 실패: {str(e)}", file=sys.stderr)
+            continue
+    
+    print(f"웹 스크래핑으로 {len(blog_items)}개 블로그 확보", file=sys.stderr)
+    
+    # 상위 3개 확보가 안 되면 더 관대한 검색 시도
+    if len(blog_items) < 3:
+        print("추가 블로그 검색 시도...", file=sys.stderr)
+        additional_blogs = search_additional_blogs(keyword, 3 - len(blog_items), headers)
+        blog_items.extend(additional_blogs)
+    
+    return blog_items[:3]  # 정확히 상위 3개만 반환
+
+def convert_to_postview_format(url):
+    """URL을 PostView 형태로 변환"""
     try:
-        # 네이버 뷰 탭 검색 (정확한 키워드)
-        quoted_keyword = urllib.parse.quote(f'"{keyword}"')
-        search_url = f"https://search.naver.com/search.naver?where=view&sm=tab_jum&query={quoted_keyword}"
-        print(f"웹 스크래핑 URL: {search_url}", file=sys.stderr)
+        if not url or 'blog.naver' not in url:
+            return None
+            
+        # 이미 PostView 형태인 경우
+        if 'PostView.naver' in url and 'blogId=' in url and 'logNo=' in url:
+            return url
         
-        headers = {
-            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-            'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8',
-            'Accept-Language': 'ko-KR,ko;q=0.8,en-US;q=0.5,en;q=0.3',
-            'Accept-Encoding': 'gzip, deflate',
-            'Connection': 'keep-alive'
-        }
+        # 일반적인 블로그 URL 패턴들 처리
+        if 'blog.naver.com/' in url:
+            # https://blog.naver.com/blogid/postid 형태
+            path = url.split('blog.naver.com/')[-1]
+            parts = path.split('/')
+            
+            if len(parts) >= 2:
+                blog_id = parts[0]
+                log_no = parts[1].split('?')[0]  # 쿼리 파라미터 제거
+                
+                # 숫자로 된 logNo인지 확인
+                if log_no.isdigit() and len(log_no) > 5:
+                    return f"https://blog.naver.com/PostView.naver?blogId={blog_id}&logNo={log_no}"
         
-        response = requests.get(search_url, headers=headers, timeout=15)
+        return None
+        
+    except Exception as e:
+        print(f"URL 변환 오류: {url}, {e}", file=sys.stderr)
+        return None
+
+def clean_title(title):
+    """제목 정리"""
+    if not title:
+        return ""
+    
+    # HTML 태그 제거
+    title = re.sub(r'<[^>]*>', '', title)
+    # 특수문자 정리
+    title = re.sub(r'\s+', ' ', title).strip()
+    # 길이 제한
+    if len(title) > 100:
+        title = title[:97] + "..."
+    
+    return title
+
+def search_additional_blogs(keyword, needed_count, headers):
+    """추가 블로그 검색 (더 관대한 조건)"""
+    additional_blogs = []
+    
+    try:
+        # 일반 블로그 탭에서 검색
+        quoted_keyword = urllib.parse.quote(keyword)
+        blog_search_url = f"https://search.naver.com/search.naver?where=blog&sm=tab_jum&query={quoted_keyword}"
+        
+        response = requests.get(blog_search_url, headers=headers, timeout=15)
         response.raise_for_status()
         
         soup = BeautifulSoup(response.text, 'html.parser')
         
-        blog_items = []
+        # 모든 블로그 링크 수집
+        blog_links = soup.find_all('a', href=lambda x: x and 'blog.naver.com' in x)
         
-        # 다양한 셀렉터로 검색 결과 추출 시도
-        result_selectors = [
-            'li.bx',
-            'div.total_wrap',
-            'li.total',
-            'div.api_subject_bx',
-            'div.total_group'
-        ]
-        
-        for selector in result_selectors:
-            results = soup.select(selector)
-            print(f"셀렉터 '{selector}': {len(results)}개 결과", file=sys.stderr)
-            
-            if results:
-                for result in results:
-                    # 제목과 링크 추출
-                    title_elem = result.select_one('a.title_link, a.api_txt_lines, dt a, h3 a, .total_tit a')
-                    
-                    if not title_elem:
-                        # 더 넓은 범위에서 링크 찾기
-                        links = result.find_all('a', href=True)
-                        for link in links:
-                            href = link.get('href', '')
-                            if 'blog.naver.com' in href and 'PostView' in href:
-                                title_elem = link
-                                break
-                    
-                    if title_elem:
-                        href = title_elem.get('href', '')
-                        title = title_elem.get_text(strip=True)
-                        
-                        # 네이버 블로그 PostView 링크인지 확인
-                        if ('blog.naver.com' in href and 
-                            title and len(title) > 5 and
-                            '...' not in title and 
-                            '더보기' not in title):
-                            
-                            # 제목에 키워드가 포함되어 있는지 확인
-                            title_lower = title.lower()
-                            keyword_lower = keyword.lower()
-                            
-                            if (keyword_lower in title_lower or 
-                                any(word in title_lower for word in keyword_lower.split() if len(word) > 1)):
-                                
-                                # PostView URL로 변환
-                                postview_url = ensure_postview_url(href)
-                                if postview_url:
-                                    blog_items.append({
-                                        'url': postview_url,
-                                        'title': title,
-                                        'rank': len(blog_items) + 1
-                                    })
-                                    
-                                    print(f"발견: {len(blog_items)}위 - {title}", file=sys.stderr)
-                                    
-                                    if len(blog_items) >= 3:  # 상위 3개만
-                                        break
-                    
-                    if len(blog_items) >= 3:
-                        break
+        for link in blog_links:
+            if len(additional_blogs) >= needed_count:
+                break
                 
-                if blog_items:
-                    break
-        
-        print(f"웹 스크래핑으로 {len(blog_items)}개 블로그 확보", file=sys.stderr)
-        return blog_items[:3]  # 상위 3개만 반환
+            href = link.get('href', '')
+            title = link.get_text(strip=True)
+            
+            postview_url = convert_to_postview_format(href)
+            if postview_url and title and len(title) > 5:
+                additional_blogs.append({
+                    'url': postview_url,
+                    'title': clean_title(title),
+                    'rank': len(additional_blogs) + 1,
+                    'strategy': '추가 검색'
+                })
+                
+                print(f"추가 발견: {title}", file=sys.stderr)
         
     except Exception as e:
-        print(f"웹 스크래핑 오류: {str(e)}", file=sys.stderr)
-        return []
+        print(f"추가 검색 실패: {str(e)}", file=sys.stderr)
+    
+    return additional_blogs
 
 def ensure_postview_url(url):
     """URL을 PostView 형태로 변환"""
