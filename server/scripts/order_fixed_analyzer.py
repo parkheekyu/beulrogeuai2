@@ -104,28 +104,34 @@ def extract_blogs_in_exact_order(keyword):
         print(f"li.bx 패턴: {len(search_items)}개 발견", file=sys.stderr)
         
         if search_items and len(search_items) >= 3:
-            # 디버그 결과 기반: li.bx[3], li.bx[6], li.bx[4] 순서로 정확히 추출
-            target_indices = [3, 6, 4]  # 실제 네이버 검색 순서
+            # 동적으로 블로그가 있는 li.bx 항목들을 순서대로 찾기
             blog_rank = 1
             
-            for target_idx in target_indices:
-                if target_idx < len(search_items):
-                    item = search_items[target_idx]
-                    print(f"li.bx[{target_idx}] 처리 중...", file=sys.stderr)
+            for i, item in enumerate(search_items[:15]):
+                print(f"li.bx[{i}] 처리 중...", file=sys.stderr)
+                
+                # 이 항목에 블로그 링크가 있는지 확인
+                blog_links = item.find_all('a', href=lambda x: x and 'blog.naver.com' in x)
+                
+                if blog_links:
+                    # .title_link가 있는지 먼저 확인 (정확한 제목 있는 블로그)
+                    title_link = item.select_one('.title_link')
                     
-                    # 이 항목에 블로그 링크가 있는지 확인
-                    blog_links = item.find_all('a', href=lambda x: x and 'blog.naver.com' in x)
-                    
-                    if blog_links:
+                    if title_link:  # 제목이 확실한 블로그만 추출
                         blog_info = extract_blog_from_item(item, blog_rank)
                         if blog_info:
                             blogs_found.append(blog_info)
                             print(f"실제 순서 {blog_rank}위: {blog_info['title'][:50]}...", file=sys.stderr)
                             blog_rank += 1
+                            
+                            if len(blogs_found) >= 3:
+                                break
                         else:
-                            print(f"li.bx[{target_idx}] 블로그 추출 실패", file=sys.stderr)
+                            print(f"li.bx[{i}] 블로그 추출 실패", file=sys.stderr)
                     else:
-                        print(f"li.bx[{target_idx}] 블로그 링크 없음", file=sys.stderr)
+                        print(f"li.bx[{i}] .title_link 없음", file=sys.stderr)
+                else:
+                    print(f"li.bx[{i}] 블로그 링크 없음", file=sys.stderr)
         
         # 패턴 2: div.total_wrap 구조
         if len(blogs_found) < 3:
@@ -265,22 +271,20 @@ def extract_blog_from_item(item, rank):
             if link_text and len(link_text) > 5 and is_valid_title(link_text):  # 길이 조건 완화
                 title = link_text
             
-            # 방법 2: 상위 항목에서 .title_link 클래스 찾기 (가장 정확한 제목)
+            # 방법 2: 현재 li.bx 항목에서 .title_link 직접 찾기
             if not title:
-                # li.bx 항목에서 .title_link 찾기
-                title_link = None
+                # 현재 항목에서 .title_link 찾기
                 current = link
-                for _ in range(5):  # 최대 5단계 상위로 이동
+                for _ in range(8):  # 최대 8단계 상위로 이동
                     if current.parent:
                         current = current.parent
-                        title_link = current.select_one('.title_link')
-                        if title_link:
-                            break
-                
-                if title_link:
-                    candidate_text = title_link.get_text(strip=True)
-                    if candidate_text and len(candidate_text) > 5 and is_valid_title(candidate_text):
-                        title = candidate_text
+                        if current.name == 'li' and 'bx' in current.get('class', []):
+                            title_link = current.select_one('.title_link')
+                            if title_link:
+                                candidate_text = title_link.get_text(strip=True)
+                                if candidate_text and len(candidate_text) > 5 and is_valid_title(candidate_text):
+                                    title = candidate_text
+                                    break
             
             # 방법 3: 형제 요소에서 제목 찾기
             if not title:
