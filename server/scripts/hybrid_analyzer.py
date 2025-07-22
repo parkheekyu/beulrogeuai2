@@ -119,47 +119,95 @@ def get_top_3_blog_urls(keyword):
             # 순서를 유지하면서 블로그 링크 찾기
             found_in_this_strategy = []
             
-            # 실제 네이버 검색 결과 순서를 정확히 유지하기 위한 접근
-            # DOM에서 순차적으로 등장하는 블로그 링크를 순서대로 수집
+            # 네이버 뷰 탭 검색 결과의 정확한 구조 분석
+            # 실제 검색 결과 항목들을 순서대로 추출
             
-            # 모든 블로그 링크를 DOM 순서대로 수집
-            all_links = soup.find_all('a', href=True)
+            # 방법 1: 검색 결과 컨테이너들을 순서대로 찾기
+            search_result_selectors = [
+                'li.bx',           # 주요 검색 결과 항목
+                'div.total_wrap',  # 전체 검색 결과 래퍼
+                'li.total',        # 개별 검색 결과
+                'div.api_subject_bx', # API 기반 검색 결과
+                '.lst_total li',   # 목록 내 항목들
+                '.total_group > div' # 그룹 내 항목들
+            ]
             
-            for link in all_links:
-                if len(blog_items) + len(found_in_this_strategy) >= 3:
-                    break
-                    
-                href = link.get('href', '')
+            extracted_items = []
+            
+            for selector in search_result_selectors:
+                items = soup.select(selector)
+                print(f"'{selector}' 셀렉터로 {len(items)}개 검색 결과 발견", file=sys.stderr)
                 
-                # 네이버 블로그 링크가 아니면 건너뛰기
-                if 'blog.naver.com' not in href:
-                    continue
-                
-                title = link.get_text(strip=True)
-                
-                # URL을 PostView 형태로 변환
-                postview_url = convert_to_postview_format(href)
-                if not postview_url:
-                    continue
-                
-                # 제목이 실제 블로그 포스트 제목인지 확인 (네이버 UI 요소 제외)
-                if (title and len(title) > 10 and 
-                    title != '네이버 블로그' and len(title) < 200 and
-                    '로그인' not in title and '더보기' not in title and
-                    '블로그' != title and '검색' not in title and
-                    not title.startswith('http') and 
-                    '공감' not in title and '댓글' not in title):
-                    
-                    # 중복 URL 제거 (같은 URL이면 건너뛰기)
-                    if not any(item['url'] == postview_url for item in blog_items + found_in_this_strategy):
-                        found_in_this_strategy.append({
-                            'url': postview_url,
-                            'title': clean_title(title),
-                            'rank': len(blog_items) + len(found_in_this_strategy) + 1,
-                            'strategy': strategy_name
-                        })
+                if len(items) >= 3:  # 충분한 결과가 있는 셀렉터 우선 사용
+                    for i, item in enumerate(items[:10]):  # 상위 10개만 확인
+                        # 각 검색 결과 항목에서 블로그 링크 찾기
+                        blog_links = item.find_all('a', href=lambda x: x and 'blog.naver.com' in x)
                         
-                        print(f"발견: {len(blog_items) + len(found_in_this_strategy)}위 - {title} ({strategy_name})", file=sys.stderr)
+                        for link in blog_links:
+                            href = link.get('href', '')
+                            title = link.get_text(strip=True)
+                            
+                            # PostView URL로 변환
+                            postview_url = convert_to_postview_format(href)
+                            if not postview_url:
+                                continue
+                            
+                            # 제목이 유효한 블로그 포스트 제목인지 확인
+                            if is_valid_blog_title(title):
+                                # 중복 제거
+                                if not any(item['url'] == postview_url for item in extracted_items):
+                                    extracted_items.append({
+                                        'url': postview_url,
+                                        'title': clean_title(title),
+                                        'rank': len(extracted_items) + 1,
+                                        'strategy': strategy_name,
+                                        'selector': selector,
+                                        'position': i + 1
+                                    })
+                                    
+                                    print(f"발견: {len(extracted_items)}위 - {title} (셀렉터: {selector}, 위치: {i+1})", file=sys.stderr)
+                                    
+                                    if len(extracted_items) >= 3:
+                                        break
+                        
+                        if len(extracted_items) >= 3:
+                            break
+                    
+                    if len(extracted_items) >= 3:
+                        break
+            
+            # 추출된 결과를 found_in_this_strategy에 추가
+            found_in_this_strategy.extend(extracted_items)
+            
+            # 만약 여전히 3개 미만이면 더 관대한 방법으로 추가 검색
+            if len(extracted_items) < 3:
+                print(f"추가 검색 필요: 현재 {len(extracted_items)}개만 발견", file=sys.stderr)
+                
+                # 전체 페이지에서 블로그 링크 검색 (순서대로)
+                all_blog_links = soup.find_all('a', href=lambda x: x and 'blog.naver.com' in x)
+                
+                for link in all_blog_links:
+                    if len(extracted_items) >= 3:
+                        break
+                        
+                    href = link.get('href', '')
+                    title = link.get_text(strip=True)
+                    
+                    postview_url = convert_to_postview_format(href)
+                    if not postview_url:
+                        continue
+                    
+                    if is_valid_blog_title(title):
+                        # 중복 제거
+                        if not any(item['url'] == postview_url for item in extracted_items):
+                            extracted_items.append({
+                                'url': postview_url,
+                                'title': clean_title(title),
+                                'rank': len(extracted_items) + 1,
+                                'strategy': f"{strategy_name} (추가)",
+                            })
+                            
+                            print(f"추가 발견: {len(extracted_items)}위 - {title}", file=sys.stderr)
             
             # 이 전략에서 찾은 블로그들을 전체 목록에 추가
             blog_items.extend(found_in_this_strategy)
@@ -265,6 +313,32 @@ def search_additional_blogs(keyword, needed_count, headers):
         print(f"추가 검색 실패: {str(e)}", file=sys.stderr)
     
     return additional_blogs
+
+def is_valid_blog_title(title):
+    """블로그 포스트 제목이 유효한지 확인"""
+    if not title or len(title) < 5:
+        return False
+    
+    # 네이버 UI 요소나 시스템 텍스트 제외
+    invalid_patterns = [
+        '네이버 블로그', '블로그', '검색', '로그인', '더보기',
+        '공감', '댓글', '공유하기', '이웃추가', '프롤로그',
+        '전체보기', '목록열기', '태그', '메뉴', '바로가기'
+    ]
+    
+    for pattern in invalid_patterns:
+        if pattern in title:
+            return False
+    
+    # 길이 제한
+    if len(title) > 200:
+        return False
+    
+    # URL이나 특수 문자로 시작하는 경우 제외
+    if title.startswith(('http', 'www', '[', '{', '<')):
+        return False
+    
+    return True
 
 def ensure_postview_url(url):
     """URL을 PostView 형태로 변환"""

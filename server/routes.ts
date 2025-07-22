@@ -379,9 +379,9 @@ ${validatedData.businessProfile?.differentiators || '차별화된 방법'}으로
 
       console.log(`키워드 분석 시작: ${keyword}`);
 
-      // 웹 스크래핑 기반 Python 스크립트 실행
+      // 순서 정확성 우선 Python 스크립트 실행
       const { spawn } = await import('child_process');
-      const pythonProcess = spawn('python3', ['server/scripts/hybrid_analyzer.py', keyword]);
+      const pythonProcess = spawn('python3', ['server/scripts/order_fixed_analyzer.py', keyword]);
 
       let output = '';
       let errorOutput = '';
