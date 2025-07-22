@@ -75,25 +75,25 @@ export default function KeywordAnalyzer() {
       
       // 결과를 localStorage에 저장 (칼럼 생성기에서 사용하기 위해)
       if (!data.error) {
-        // morpheme_pairs에서 word_frequency 형식으로 변환
-        const wordFrequency = data.morpheme_pairs?.map(pair => ({
+        // morpheme_pairs에서 word_frequency 형식으로 변환 (칼럼 생성기용 배열)
+        const wordFrequencyArray = data.morpheme_pairs?.map(pair => ({
           word: pair.keyword2,
           count: pair.cnt2
         })) || [];
         
         // 기존 word_frequency가 있으면 그것도 추가
         if (data.word_frequency) {
-          const existingWords = new Set(wordFrequency.map(w => w.word));
+          const existingWords = new Set(wordFrequencyArray.map(w => w.word));
           Object.entries(data.word_frequency).forEach(([word, count]) => {
             if (!existingWords.has(word)) {
-              wordFrequency.push({ word, count: count as number });
+              wordFrequencyArray.push({ word, count: count as number });
             }
           });
         }
         
         const saveData = {
           ...data,
-          word_frequency: wordFrequency
+          word_frequency: wordFrequencyArray  // 칼럼 생성기용 배열 저장
         };
         localStorage.setItem('keywordAnalysisResult', JSON.stringify(saveData));
       }
@@ -311,12 +311,16 @@ export default function KeywordAnalyzer() {
             )}
 
             {/* 단어 빈도 - 간결하게 */}
-            {analysisResult.word_frequency && Object.keys(analysisResult.word_frequency).length > 0 && (
+            {analysisResult.word_frequency && (
               <Card className="p-4">
                 <div className="flex items-center justify-between mb-3">
                   <div className="flex items-center gap-2">
                     <FileText className="h-4 w-4 text-purple-600" />
-                    <span className="font-medium text-sm">단어 빈도 ({Object.keys(analysisResult.word_frequency).length}개)</span>
+                    <span className="font-medium text-sm">
+                      단어 빈도 ({Array.isArray(analysisResult.word_frequency) 
+                        ? analysisResult.word_frequency.length 
+                        : Object.keys(analysisResult.word_frequency).length}개)
+                    </span>
                   </div>
                   <Button
                     variant="outline"
@@ -337,8 +341,13 @@ export default function KeywordAnalyzer() {
                         '빠른', '저렴한', '잘하는'
                       ];
                       
-                      const validWords = Object.keys(analysisResult.word_frequency!)
-                        .filter(word => !forbiddenWords.some(forbidden => word.includes(forbidden)));
+                      const wordEntries = Array.isArray(analysisResult.word_frequency) 
+                        ? analysisResult.word_frequency.map(item => [item.word, item.count])
+                        : Object.entries(analysisResult.word_frequency!);
+                      
+                      const validWords = wordEntries
+                        .map(([word]) => word)
+                        .filter((word: string) => !forbiddenWords.some(forbidden => word.includes(forbidden)));
                       
                       const wordList = validWords.join(', ');
                       navigator.clipboard.writeText(wordList);
@@ -353,27 +362,31 @@ export default function KeywordAnalyzer() {
                   </Button>
                 </div>
                 <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2">
-                  {Object.entries(analysisResult.word_frequency)
-                    .sort(([,a], [,b]) => (b as number) - (a as number))
-                    .slice(0, 20)
-                    .map(([word, count], index) => (
-                      <div 
-                        key={word} 
-                        className="p-2 bg-gray-50 dark:bg-gray-800 rounded text-center"
-                      >
-                        <div className="font-medium text-sm text-gray-900 dark:text-white">
-                          {word}
-                        </div>
-                        <div className="text-xs text-gray-500">
-                          {count}회
-                        </div>
+                  {(Array.isArray(analysisResult.word_frequency)
+                    ? analysisResult.word_frequency.slice(0, 20).map(item => [item.word, item.count])
+                    : Object.entries(analysisResult.word_frequency).sort(([,a], [,b]) => (b as number) - (a as number)).slice(0, 20)
+                  ).map(([word, count], index) => (
+                    <div 
+                      key={word} 
+                      className="p-2 bg-gray-50 dark:bg-gray-800 rounded text-center"
+                    >
+                      <div className="font-medium text-sm text-gray-900 dark:text-white">
+                        {word}
                       </div>
-                    ))}
+                      <div className="text-xs text-gray-500">
+                        {count}회
+                      </div>
+                    </div>
+                  ))}
                 </div>
-                {Object.keys(analysisResult.word_frequency).length > 20 && (
+                {((Array.isArray(analysisResult.word_frequency) 
+                  ? analysisResult.word_frequency.length 
+                  : Object.keys(analysisResult.word_frequency).length) > 20) && (
                   <div className="text-center mt-3">
                     <span className="text-xs text-gray-500">
-                      상위 20개만 표시 (전체 {Object.keys(analysisResult.word_frequency).length}개)
+                      상위 20개만 표시 (전체 {Array.isArray(analysisResult.word_frequency) 
+                        ? analysisResult.word_frequency.length 
+                        : Object.keys(analysisResult.word_frequency).length}개)
                     </span>
                   </div>
                 )}
