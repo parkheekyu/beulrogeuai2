@@ -1,8 +1,9 @@
 import { useState } from "react";
-import { Search, Target, BarChart3, FileText } from "lucide-react";
+import { Search, Target, BarChart3, FileText, Copy, BookOpen } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { useToast } from "@/hooks/use-toast";
 import { useMutation } from "@tanstack/react-query";
 
@@ -17,6 +18,13 @@ interface MorphemePair {
   tf_score?: number;
 }
 
+interface BlogContent {
+  title: string;
+  content: string;
+  url?: string;
+  rank?: number;
+}
+
 interface AnalysisResult {
   keyword: string;
   blogs_found: number;
@@ -25,6 +33,7 @@ interface AnalysisResult {
   search_intent?: string;
   morpheme_pairs?: MorphemePair[];
   word_frequency?: Record<string, number>;
+  blog_contents?: BlogContent[];
   error?: string;
 }
 
@@ -254,9 +263,44 @@ export default function KeywordAnalyzer() {
             {/* 단어 빈도 - 간결하게 */}
             {analysisResult.word_frequency && Object.keys(analysisResult.word_frequency).length > 0 && (
               <Card className="p-4">
-                <div className="flex items-center gap-2 mb-3">
-                  <FileText className="h-4 w-4 text-purple-600" />
-                  <span className="font-medium text-sm">단어 빈도 ({Object.keys(analysisResult.word_frequency).length}개)</span>
+                <div className="flex items-center justify-between mb-3">
+                  <div className="flex items-center gap-2">
+                    <FileText className="h-4 w-4 text-purple-600" />
+                    <span className="font-medium text-sm">단어 빈도 ({Object.keys(analysisResult.word_frequency).length}개)</span>
+                  </div>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      const forbiddenWords = [
+                        '마약', '총기', '도검', '폭약', '음란물', '점집',
+                        '해킹', '개인정보', '이미테이션', '도박',
+                        '다이어트', '의약품', '담배술', '건강기능식품',
+                        '문신', '성인용품', '성인사이트', '성형', '시술',
+                        '고위험군', '법률', '금융', '보험', '대출', '병원',
+                        '최고', '최초', '최대', '제일', '최상', '강추',
+                        '1등', '위', '장담', '100%', '할인', '무료', '공짜',
+                        '대박', '최저가', '배송', '총알', '특급배송',
+                        '직구', '공구', '구매대행', '이벤트', '대행',
+                        '보장', '상담', '바로가기', '연락처', '이메일',
+                        '전화', '추천', '추천인', '다운로드', '가입',
+                        '빠른', '저렴한', '잘하는'
+                      ];
+                      
+                      const validWords = Object.keys(analysisResult.word_frequency!)
+                        .filter(word => !forbiddenWords.some(forbidden => word.includes(forbidden)));
+                      
+                      const wordList = validWords.join(', ');
+                      navigator.clipboard.writeText(wordList);
+                      toast({
+                        title: "복사 완료",
+                        description: `${validWords.length}개 키워드가 클립보드에 복사되었습니다.`,
+                      });
+                    }}
+                  >
+                    <Copy className="h-3 w-3 mr-1" />
+                    복사
+                  </Button>
                 </div>
                 <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2">
                   {Object.entries(analysisResult.word_frequency)
@@ -283,6 +327,46 @@ export default function KeywordAnalyzer() {
                     </span>
                   </div>
                 )}
+              </Card>
+            )}
+
+            {/* 블로그 내용 - 새로 추가 */}
+            {analysisResult.blog_contents && analysisResult.blog_contents.length > 0 && (
+              <Card className="p-4">
+                <CardHeader className="p-0 pb-4">
+                  <CardTitle className="flex items-center gap-2">
+                    <BookOpen className="h-4 w-4 text-blue-600" />
+                    <span className="font-medium text-sm">
+                      스크래핑한 블로그 ({analysisResult.blog_contents.length}개)
+                    </span>
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="p-0">
+                  <ScrollArea className="h-96">
+                    <div className="space-y-4">
+                      {analysisResult.blog_contents.map((blog, index) => (
+                        <div key={index} className="p-4 border rounded-lg bg-gray-50 dark:bg-gray-800">
+                          <div className="flex items-start gap-3">
+                            <div className="w-6 h-6 rounded-full bg-blue-100 dark:bg-blue-800 flex items-center justify-center text-xs font-bold text-blue-600 dark:text-blue-300 shrink-0">
+                              {blog.rank || index + 1}
+                            </div>
+                            <div className="flex-1">
+                              <h4 className="font-medium text-sm text-gray-900 dark:text-white mb-2">
+                                {blog.title}
+                              </h4>
+                              <div className="text-xs text-gray-600 dark:text-gray-400 line-clamp-4">
+                                {blog.content?.substring(0, 200)}...
+                              </div>
+                              <div className="mt-2 text-xs text-gray-500">
+                                길이: {blog.content?.length || 0}자
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </ScrollArea>
+                </CardContent>
               </Card>
             )}
           </div>
