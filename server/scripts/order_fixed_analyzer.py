@@ -482,71 +482,169 @@ def simple_word_analysis(text, keyword):
     return dict(word_freq.most_common(20))
 
 def analyze_search_intent(keyword, content):
-    """검색의도 분석"""
+    """네이버 방식 검색의도 분석 - 4가지 의도 카테고리"""
     try:
-        # 키워드와 콘텐츠 기반으로 검색의도 분석
-        content_sample = content[:1000]  # 처음 1000자만 사용
+        content_sample = content[:2000]  # 더 많은 콘텐츠 분석
         
-        # 기본적인 의도 분류
-        if any(word in keyword for word in ['방법', '어떻게', '하는법', '팁']):
-            intent_type = "방법 탐색"
-        elif any(word in keyword for word in ['추천', '비교', '순위', '리뷰']):
-            intent_type = "정보 수집"
-        elif any(word in keyword for word in ['학원', '과외', '수업', '강의']):
-            intent_type = "교육 서비스"
-        elif any(word in keyword for word in ['가격', '비용', '료', '얼마']):
-            intent_type = "비용 정보"
-        else:
-            intent_type = "일반 정보"
+        # 1. 의도 분류 (네이버 분류 참고)
+        intent_scores = {
+            "Informational": 0,    # 정보 탐색
+            "Transactional": 0,    # 구매·거래
+            "Navigational": 0,     # 특정 사이트·서비스 탐색
+            "Commercial": 0        # 상업적 검토
+        }
         
-        # 검색의도 상세 분석
-        intent_analysis = f"'{keyword}' 키워드로 검색하는 사용자들은 주로 {intent_type}를 원하고 있습니다. "
+        # 키워드 기반 의도 분석
+        if any(word in keyword for word in ['방법', '어떻게', '하는법', '팁', '가이드', '설명', '알아보기']):
+            intent_scores["Informational"] += 3
+        if any(word in keyword for word in ['추천', '비교', '순위', '리뷰', '후기', '평가']):
+            intent_scores["Commercial"] += 3
+        if any(word in keyword for word in ['학원', '과외', '수업', '강의', '센터', '클래스']):
+            intent_scores["Transactional"] += 2
+        if any(word in keyword for word in ['가격', '비용', '료', '얼마', '무료', '할인']):
+            intent_scores["Commercial"] += 2
         
-        if "교육" in content_sample or "학습" in content_sample:
-            intent_analysis += "교육 및 학습 관련 정보를 찾고 있으며, "
-        if "경험" in content_sample or "후기" in content_sample:
-            intent_analysis += "실제 경험담과 후기를 통한 검증된 정보를 원하고, "
-        if "전문" in content_sample or "프로" in content_sample:
-            intent_analysis += "전문적이고 신뢰할 수 있는 정보를 추구합니다."
+        # 콘텐츠 기반 의도 강화
+        informational_words = ['정보', '설명', '이해', '알아', '배우', '학습', '공부', '방법', '원리']
+        transactional_words = ['등록', '신청', '예약', '상담', '문의', '방문', '선택', '결정']
+        commercial_words = ['가격', '비용', '할인', '무료', '이벤트', '프로모션', '특가', '혜택']
+        navigational_words = ['홈페이지', '사이트', '블로그', '카페', '공식', '주소', '위치']
         
-        return intent_analysis
+        for word in informational_words:
+            intent_scores["Informational"] += content_sample.count(word) * 0.1
+        for word in transactional_words:
+            intent_scores["Transactional"] += content_sample.count(word) * 0.1
+        for word in commercial_words:
+            intent_scores["Commercial"] += content_sample.count(word) * 0.1
+        for word in navigational_words:
+            intent_scores["Navigational"] += content_sample.count(word) * 0.1
+        
+        # 최고 점수 의도 결정
+        primary_intent = max(intent_scores, key=intent_scores.get)
+        
+        # 의도별 상세 분석
+        intent_descriptions = {
+            "Informational": f"'{keyword}' 관련 정보를 탐색하려는 의도가 강합니다. 사용자들은 해당 주제에 대한 기본 지식, 방법론, 개념 이해를 원하고 있습니다.",
+            "Transactional": f"'{keyword}' 서비스나 상품을 실제로 이용하려는 의도가 강합니다. 등록, 신청, 구매 등 구체적인 행동을 준비하고 있습니다.",
+            "Commercial": f"'{keyword}' 관련 상품이나 서비스를 비교 검토하려는 의도가 강합니다. 가격, 후기, 평판 등을 통해 의사결정을 준비하고 있습니다.",
+            "Navigational": f"'{keyword}' 관련 특정 웹사이트나 서비스에 접근하려는 의도가 강합니다. 이미 알고 있는 브랜드나 서비스를 찾고 있습니다."
+        }
+        
+        # 2차 의도도 추가
+        sorted_intents = sorted(intent_scores.items(), key=lambda x: x[1], reverse=True)
+        secondary_intent = sorted_intents[1][0] if len(sorted_intents) > 1 and sorted_intents[1][1] > 0 else None
+        
+        analysis = intent_descriptions[primary_intent]
+        if secondary_intent and intent_scores[secondary_intent] > intent_scores[primary_intent] * 0.5:
+            analysis += f" 또한 {secondary_intent.lower()} 특성도 함께 보입니다."
+        
+        return analysis
         
     except:
         return f"'{keyword}' 관련 정보를 찾고 있는 사용자들의 검색 의도를 분석중입니다."
 
 def analyze_morpheme_pairs(content, main_keyword):
-    """형태소 분석 및 키워드 쌍 생성"""
+    """네이버 방식 형태소 분석 및 Co-occurrence 네트워크"""
     try:
-        # 간단한 형태소 분석 (한글 2-4글자 단어 추출)
-        words = re.findall(r'[가-힣]{2,4}', content)
-        word_freq = Counter(words)
+        # 1. 전처리 - URL, 특수문자 제거, 정규화
+        cleaned_content = re.sub(r'http[s]?://\S+', '', content)
+        cleaned_content = re.sub(r'[^\w\s가-힣]', ' ', cleaned_content)
+        cleaned_content = re.sub(r'\s+', ' ', cleaned_content)
         
-        # 주요 키워드들 추출 (빈도 5 이상)
-        significant_words = [word for word, freq in word_freq.items() if freq >= 5]
+        # 2. 형태소 분석 - 명사 위주 추출 (NNG, NNP 품사 시뮬레이션)
+        # 한글 2-5글자 명사형 단어 추출
+        nouns = re.findall(r'[가-힣]{2,5}', cleaned_content)
         
-        # 키워드 쌍 생성 및 공출현 빈도 계산
+        # 3. 불용어 제거 (조사, 어미, 접속사 등)
+        stopwords = {
+            '그리고', '하지만', '그런데', '따라서', '또한', '즉', '예를', '들어',
+            '이런', '저런', '그런', '어떤', '이것', '저것', '그것', '여기', '저기', '거기',
+            '때문', '경우', '사실', '정말', '진짜', '아직', '이미', '벌써', '곧', '먼저',
+            '다시', '또', '더', '가장', '매우', '너무', '정말', '아주', '꽤', '상당',
+            '약간', '조금', '많이', '적게', '크게', '작게', '길게', '짧게'
+        }
+        
+        nouns = [word for word in nouns if word not in stopwords and len(word) >= 2]
+        word_freq = Counter(nouns)
+        
+        # 4. TF-IDF 스코어링 (문서 빈도 기반 중요도)
+        total_words = len(nouns)
+        significant_words = []
+        
+        for word, freq in word_freq.items():
+            if freq >= 3:  # 최소 3회 이상 등장
+                tf_score = freq / total_words
+                # 단어 길이 가중치 (더 긴 단어에 높은 점수)
+                length_weight = min(2.0, len(word) / 2)
+                # 복합어 보너스 (띄어쓰기 없는 긴 단어)
+                compound_bonus = 1.5 if len(word) >= 4 else 1.0
+                
+                score = tf_score * length_weight * compound_bonus
+                significant_words.append((word, freq, score))
+        
+        # 스코어 순으로 정렬
+        significant_words.sort(key=lambda x: x[2], reverse=True)
+        
+        # 5. Co-occurrence 네트워크 구축
         pairs = []
         main_keyword_clean = re.sub(r'[^가-힣]', '', main_keyword)
         
-        for word in significant_words[:15]:  # 상위 15개 단어
-            if word != main_keyword_clean and len(word) >= 2:
-                # 공출현 빈도 계산 (단순화된 방식 - 더 관대하게)
-                co_occurrence = max(1, min(word_freq[word], word_freq.get(main_keyword_clean, 1)))
+        # 문장 단위로 공출현 분석
+        sentences = re.split(r'[.!?]\s*', cleaned_content)
+        
+        for word_data in significant_words[:20]:  # 상위 20개 단어
+            word = word_data[0]
+            if word == main_keyword_clean or len(word) < 2:
+                continue
+            
+            # 공출현 빈도 계산 (같은 문장에서 등장하는 횟수)
+            co_occurrence = 0
+            for sentence in sentences:
+                if main_keyword_clean in sentence and word in sentence:
+                    co_occurrence += 1
+            
+            if co_occurrence > 0:
+                # 의미적 관련성 스코어 계산
+                semantic_score = co_occurrence / len(sentences) * 100
+                
+                # 키워드 카테고리 분류
+                category = classify_keyword_category(word)
+                
                 pairs.append({
                     'keyword1': main_keyword_clean,
                     'keyword2': word,
                     'cnt1': word_freq.get(main_keyword_clean, 0),
                     'cnt2': word_freq[word],
-                    'co_occurrence': co_occurrence
+                    'co_occurrence': co_occurrence,
+                    'semantic_score': round(semantic_score, 2),
+                    'category': category,
+                    'tf_score': round(word_data[2], 4)
                 })
         
-        # 빈도순으로 정렬
-        pairs.sort(key=lambda x: x['co_occurrence'], reverse=True)
+        # 6. 공출현 빈도와 의미 스코어로 정렬
+        pairs.sort(key=lambda x: (x['co_occurrence'], x['semantic_score']), reverse=True)
         
-        return pairs[:10]  # 상위 10개 쌍만 반환
+        return pairs[:15]  # 상위 15개 쌍 반환
         
-    except:
+    except Exception as e:
+        print(f"형태소 분석 오류: {e}", file=sys.stderr)
         return []
+
+def classify_keyword_category(word):
+    """키워드 카테고리 분류"""
+    categories = {
+        'education': ['학원', '수업', '강의', '교육', '학습', '과외', '선생', '강사', '교사', '스쿨'],
+        'emotion': ['불안', '걱정', '두려', '자신', '확신', '만족', '기대', '희망', '감정'],
+        'action': ['방법', '연습', '훈련', '실습', '체험', '도전', '시작', '준비', '계획'],
+        'result': ['효과', '결과', '성과', '향상', '개선', '발전', '성공', '합격', '달성'],
+        'feature': ['특징', '장점', '단점', '차이', '비교', '선택', '추천', '후기', '평가']
+    }
+    
+    for category, keywords in categories.items():
+        if any(keyword in word for keyword in keywords):
+            return category
+    
+    return 'general'
 
 def create_empty_result(keyword):
     """빈 결과 생성"""

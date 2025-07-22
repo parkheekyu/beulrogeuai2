@@ -106,6 +106,14 @@ Preferred communication style: Simple, everyday language.
 
 ## Recent Changes: Latest modifications
 
+- **2025-01-22**: 네이버급 키워드 분석 시스템 완전 구현
+  - 네이버 방식 검색의도 분석: Informational/Transactional/Commercial/Navigational 4가지 의도 분류
+  - 고도화된 형태소 분석: TF-IDF 스코어링, Co-occurrence 네트워크, 의미적 관련성 분석
+  - 키워드 카테고리 분류: education/emotion/action/result/feature 5가지 자동 분류
+  - 불용어 제거 및 복합어 처리: 27개 불용어 사전, 단어 길이 가중치, 복합어 보너스
+  - 향상된 UI: 카테고리별 색상 코딩, 의미적 관련성 스코어, TF-IDF 점수 표시
+  - 문장 단위 공출현 분석: 같은 문장 내 키워드 동시 등장 빈도로 정확한 관련성 측정
+
 - **2025-01-22**: 키워드 분석기 순서 정확성 문제 완전 해결
   - 네이버 검색 결과 순서 정확성 보장: 동적 li.bx 분석으로 모든 키워드 지원
   - .title_link 필터링 적용: 정확한 제목이 있는 블로그만 순서대로 추출

@@ -28,6 +28,9 @@ interface MorphemePair {
   cnt1: number;
   cnt2: number;
   co_occurrence: number;
+  semantic_score?: number;
+  category?: string;
+  tf_score?: number;
 }
 
 interface AnalysisResult {
@@ -280,35 +283,63 @@ export default function KeywordAnalyzer() {
                 </CardHeader>
                 <CardContent>
                   <div className="space-y-3">
-                    {analysisResult.morpheme_pairs.map((pair, index) => (
-                      <div
-                        key={`${pair.keyword1}-${pair.keyword2}`}
-                        className="flex items-center justify-between p-3 bg-gradient-to-r from-purple-50 to-indigo-50 dark:from-purple-900/20 dark:to-indigo-900/20 rounded-lg border"
-                      >
-                        <div className="flex items-center gap-4">
-                          <div className="flex items-center justify-center w-8 h-8 rounded-full bg-purple-100 dark:bg-purple-900 text-purple-600 dark:text-purple-400 font-bold text-sm">
-                            {index + 1}
+                    {analysisResult.morpheme_pairs.map((pair, index) => {
+                      const getCategoryColor = (category?: string) => {
+                        switch (category) {
+                          case 'education': return 'bg-blue-100 text-blue-800';
+                          case 'emotion': return 'bg-red-100 text-red-800';
+                          case 'action': return 'bg-green-100 text-green-800';
+                          case 'result': return 'bg-yellow-100 text-yellow-800';
+                          case 'feature': return 'bg-purple-100 text-purple-800';
+                          default: return 'bg-gray-100 text-gray-800';
+                        }
+                      };
+                      
+                      return (
+                        <div
+                          key={`${pair.keyword1}-${pair.keyword2}`}
+                          className="flex items-center justify-between p-4 bg-gradient-to-r from-purple-50 to-indigo-50 dark:from-purple-900/20 dark:to-indigo-900/20 rounded-lg border hover:shadow-md transition-all"
+                        >
+                          <div className="flex items-center gap-4">
+                            <div className="flex items-center justify-center w-8 h-8 rounded-full bg-purple-100 dark:bg-purple-900 text-purple-600 dark:text-purple-400 font-bold text-sm">
+                              {index + 1}
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <span className="font-semibold text-gray-900 dark:text-white">
+                                {pair.keyword1}
+                              </span>
+                              <span className="text-gray-500">↔</span>
+                              <span className="font-semibold text-gray-900 dark:text-white">
+                                {pair.keyword2}
+                              </span>
+                              {pair.category && (
+                                <Badge className={`text-xs ${getCategoryColor(pair.category)}`}>
+                                  {pair.category}
+                                </Badge>
+                              )}
+                            </div>
                           </div>
-                          <div className="flex items-center gap-2">
-                            <span className="font-semibold text-gray-900 dark:text-white">
-                              {pair.keyword1}
-                            </span>
-                            <span className="text-gray-500">↔</span>
-                            <span className="font-semibold text-gray-900 dark:text-white">
-                              {pair.keyword2}
-                            </span>
+                          <div className="flex items-center gap-3">
+                            <div className="text-sm text-gray-600 dark:text-gray-400">
+                              빈도: {pair.cnt2}회
+                            </div>
+                            {pair.semantic_score && (
+                              <div className="text-sm text-gray-600 dark:text-gray-400">
+                                관련성: {pair.semantic_score}%
+                              </div>
+                            )}
+                            <Badge variant="outline" className="bg-white dark:bg-gray-800 px-3 py-1 font-bold">
+                              공출현 {pair.co_occurrence}회
+                            </Badge>
+                            {pair.tf_score && (
+                              <Badge variant="secondary" className="px-2 py-1 text-xs">
+                                TF: {pair.tf_score}
+                              </Badge>
+                            )}
                           </div>
                         </div>
-                        <div className="flex items-center gap-4">
-                          <div className="text-sm text-gray-600 dark:text-gray-400">
-                            {pair.keyword1}({pair.cnt1}) ↔ {pair.keyword2}({pair.cnt2})
-                          </div>
-                          <Badge variant="outline" className="bg-white dark:bg-gray-800 px-3 py-1 font-bold">
-                            공출현 {pair.co_occurrence}회
-                          </Badge>
-                        </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 </CardContent>
               </Card>
