@@ -43,9 +43,12 @@ JSON 형식:
     "specialties": "전문 분야",
     "differentiators": "차별화 요소",
     "credentials": "자격증/인증",
-    "contact": "연락처"
+    "contact": "연락처",
+    "story": "개인 경험담 (공감 형성용 스토리)"
   }
-}`;
+}
+
+**중요: 소제목은 반드시 3개만 생성하세요.**`;
 
   const response = await ai.models.generateContent({
     model: "gemini-2.5-flash",
@@ -117,7 +120,7 @@ ${researchInfo}
    - 예: "현재 발표를 앞두고 긴장 속에 있을 것 같다"
    - 독자의 내면 상태를 구체적으로 묘사
 
-3. **공감**: 작성자 본인의 유사한 경험담으로 공감대 형성
+3. **공감**: ${data.businessProfile?.story ? `작성자의 개인 스토리를 활용한 라포 형성: "${data.businessProfile.story}"을 바탕으로 독자와의 공감대 구축` : '작성자 본인의 유사한 경험담으로 공감대 형성'}
    - 예: "나 또한 과거에 극심한 발표불안으로 고생한 적이 있다"
    - 진정성 있는 개인 경험담 포함
 

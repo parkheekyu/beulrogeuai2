@@ -8,6 +8,7 @@ export interface BusinessProfile {
   differentiators: string;
   credentials: string;
   contact: string;
+  story?: string;
 }
 
 export interface KeywordAnalysis {
