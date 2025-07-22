@@ -42,8 +42,12 @@ Preferred communication style: Simple, everyday language.
 ### Content Management
 - **Business Profile Management**: Separate tab for managing business information that can be reused across services
 - **Content Extractor**: AI-powered content idea extraction from single query commands
-- **Column Generator**: Main feature for creating SEO-optimized articles
-- **Keyword Analysis**: Real-time keyword density and optimization tracking with forbidden keyword filtering
+- **Column Generator**: Main feature for creating SEO-optimized articles with keyword analysis integration
+- **Hybrid Keyword Analysis**: Two-tier analysis system combining basic search intent with advanced Naver methodology
+  - Basic Analysis: Search intent extraction, keyword frequency, forbidden keyword filtering
+  - Advanced Analysis: Intent classification, morpheme analysis, co-occurrence networks, TF-IDF, semantic clustering
+  - Keyword Recommendation: Smart filtering with copy functionality for marketing compliance
+  - Cross-feature Integration: One-click data transfer to column generator
 - **Ad Creator**: Template-based web editor for creating advertising materials with AI command processing
 - **PDF Upload**: File processing capability for content extraction
 
@@ -105,6 +109,15 @@ Preferred communication style: Simple, everyday language.
 - **Development Storage**: In-memory implementation for rapid prototyping
 
 ## Recent Changes: Latest modifications
+
+- **2025-01-22**: 하이브리드 키워드 분석 시스템 완전 구현
+  - 기존 검색의도 분석 + 네이버 고도화 방법론을 결합한 통합 시스템 구축
+  - 키워드 추천 기능 복원: 금지 키워드 필터링과 복사 기능을 포함한 형태소 기반 추천
+  - 키워드 분석기 ↔ 칼럼 생성기 연동: 검색의도와 키워드를 칼럼 생성기로 자동 전달하는 워크플로 완성
+  - intent classification 통합: 고도화 분석의 4가지 의도 분류를 기존 검색의도와 결합하여 더 풍부한 정보 제공
+  - 체크박스 선택으로 기본/고도화 분석 선택 가능한 유연한 UI 제공
+  - 타입 안정성 강화: MorphemePair, SemanticCluster 인터페이스 추가로 고도화 분석 결과 타입 정의
+  - localStorage 기반 데이터 전달: keywordAnalysisData를 통한 페이지 간 데이터 연동 시스템
 
 - **2025-01-22**: 네이버 방법론 기반 고도화 키워드 분석 시스템 구축
   - 키워드 수집 파이프라인: 실시간 로그 수집 → 전처리 → 형태소 분석 → 품사 태깅 → n-gram 추출 → 통계 집계

@@ -436,6 +436,14 @@ ${validatedData.businessProfile?.differentiators || '차별화된 방법'}으로
                 const enhancedResult = JSON.parse(enhancedAnalysis);
                 result.enhanced_analysis = enhancedResult;
                 
+                // Integrate intent classification with search intent
+                if (enhancedResult.intent_classification) {
+                  const intentDescription = getIntentDescription(enhancedResult.intent_classification);
+                  result.search_intent = result.search_intent ? 
+                    `${intentDescription} | ${result.search_intent}` : 
+                    intentDescription;
+                }
+                
                 console.log('고도화 분석 완료');
               } catch (enhancedError) {
                 console.error('고도화 분석 오류:', enhancedError);
@@ -590,4 +598,20 @@ ${validatedData.businessProfile?.differentiators || '차별화된 방법'}으로
 
   const httpServer = createServer(app);
   return httpServer;
+}
+
+// Helper function to get intent description
+function getIntentDescription(intent: string): string {
+  switch (intent) {
+    case 'informational':
+      return '[정보탐색형] 정보나 지식을 찾고 있는 의도';
+    case 'transactional':
+      return '[거래형] 구매나 서비스 이용을 고려하는 의도';
+    case 'navigational':
+      return '[내비게이션형] 특정 웹사이트나 페이지를 찾는 의도';
+    case 'local':
+      return '[지역형] 특정 지역의 정보나 서비스를 찾는 의도';
+    default:
+      return `[${intent}] 분류된 검색 의도`;
+  }
 }
