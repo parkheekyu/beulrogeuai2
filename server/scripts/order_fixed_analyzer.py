@@ -47,11 +47,19 @@ def analyze_keyword_with_correct_order(keyword):
         # 간단한 단어 분석
         word_frequency = simple_word_analysis(all_content, keyword)
         
+        # 검색의도 분석 추가
+        search_intent = analyze_search_intent(keyword, all_content)
+        
+        # 형태소 분석 및 공출현 키워드 쌍 생성
+        morpheme_pairs = analyze_morpheme_pairs(all_content, keyword)
+        
         result = {
             "keyword": keyword,
             "blogs_found": len(ordered_blogs),
             "blogs_extracted": len(extracted_blogs),
             "word_frequency": word_frequency,
+            "search_intent": search_intent,
+            "morpheme_pairs": morpheme_pairs,
             "blog_contents": extracted_blogs,
             "total_words": len(all_content.split()),
             "analysis_method": "order_priority"
@@ -473,6 +481,73 @@ def simple_word_analysis(text, keyword):
     # 상위 20개 단어만 반환
     return dict(word_freq.most_common(20))
 
+def analyze_search_intent(keyword, content):
+    """검색의도 분석"""
+    try:
+        # 키워드와 콘텐츠 기반으로 검색의도 분석
+        content_sample = content[:1000]  # 처음 1000자만 사용
+        
+        # 기본적인 의도 분류
+        if any(word in keyword for word in ['방법', '어떻게', '하는법', '팁']):
+            intent_type = "방법 탐색"
+        elif any(word in keyword for word in ['추천', '비교', '순위', '리뷰']):
+            intent_type = "정보 수집"
+        elif any(word in keyword for word in ['학원', '과외', '수업', '강의']):
+            intent_type = "교육 서비스"
+        elif any(word in keyword for word in ['가격', '비용', '료', '얼마']):
+            intent_type = "비용 정보"
+        else:
+            intent_type = "일반 정보"
+        
+        # 검색의도 상세 분석
+        intent_analysis = f"'{keyword}' 키워드로 검색하는 사용자들은 주로 {intent_type}를 원하고 있습니다. "
+        
+        if "교육" in content_sample or "학습" in content_sample:
+            intent_analysis += "교육 및 학습 관련 정보를 찾고 있으며, "
+        if "경험" in content_sample or "후기" in content_sample:
+            intent_analysis += "실제 경험담과 후기를 통한 검증된 정보를 원하고, "
+        if "전문" in content_sample or "프로" in content_sample:
+            intent_analysis += "전문적이고 신뢰할 수 있는 정보를 추구합니다."
+        
+        return intent_analysis
+        
+    except:
+        return f"'{keyword}' 관련 정보를 찾고 있는 사용자들의 검색 의도를 분석중입니다."
+
+def analyze_morpheme_pairs(content, main_keyword):
+    """형태소 분석 및 키워드 쌍 생성"""
+    try:
+        # 간단한 형태소 분석 (한글 2-4글자 단어 추출)
+        words = re.findall(r'[가-힣]{2,4}', content)
+        word_freq = Counter(words)
+        
+        # 주요 키워드들 추출 (빈도 5 이상)
+        significant_words = [word for word, freq in word_freq.items() if freq >= 5]
+        
+        # 키워드 쌍 생성 및 공출현 빈도 계산
+        pairs = []
+        main_keyword_clean = re.sub(r'[^가-힣]', '', main_keyword)
+        
+        for word in significant_words[:15]:  # 상위 15개 단어
+            if word != main_keyword_clean and len(word) >= 2:
+                # 공출현 빈도 계산 (단순화된 방식 - 더 관대하게)
+                co_occurrence = max(1, min(word_freq[word], word_freq.get(main_keyword_clean, 1)))
+                pairs.append({
+                    'keyword1': main_keyword_clean,
+                    'keyword2': word,
+                    'cnt1': word_freq.get(main_keyword_clean, 0),
+                    'cnt2': word_freq[word],
+                    'co_occurrence': co_occurrence
+                })
+        
+        # 빈도순으로 정렬
+        pairs.sort(key=lambda x: x['co_occurrence'], reverse=True)
+        
+        return pairs[:10]  # 상위 10개 쌍만 반환
+        
+    except:
+        return []
+
 def create_empty_result(keyword):
     """빈 결과 생성"""
     return {
@@ -480,6 +555,8 @@ def create_empty_result(keyword):
         "blogs_found": 0,
         "blogs_extracted": 0,
         "word_frequency": {},
+        "search_intent": f"'{keyword}' 관련 정보를 찾고 있습니다.",
+        "morpheme_pairs": [],
         "blog_contents": [],
         "total_words": 0,
         "analysis_method": "empty"
