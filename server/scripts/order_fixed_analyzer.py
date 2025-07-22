@@ -482,66 +482,101 @@ def simple_word_analysis(text, keyword):
     return dict(word_freq.most_common(20))
 
 def analyze_search_intent(keyword, content):
-    """네이버 방식 검색의도 분석 - 4가지 의도 카테고리"""
+    """고도화된 검색의도 분석 - 학원업계 특화 분석"""
     try:
-        content_sample = content[:2000]  # 더 많은 콘텐츠 분석
+        content_sample = content[:3000]  # 더 많은 콘텐츠 분석
         
-        # 1. 의도 분류 (네이버 분류 참고)
+        # 1. 의도 분류 점수 계산
         intent_scores = {
-            "Informational": 0,    # 정보 탐색
-            "Transactional": 0,    # 구매·거래
-            "Navigational": 0,     # 특정 사이트·서비스 탐색
-            "Commercial": 0        # 상업적 검토
+            "비교선택": 0,     # 학원 비교하여 선택하려는 의도
+            "등록상담": 0,     # 실제 등록/상담 받으려는 의도  
+            "정보수집": 0,     # 해당 분야 정보 알아보려는 의도
+            "후기검증": 0      # 실제 경험자 후기 찾는 의도
         }
         
-        # 키워드 기반 의도 분석
-        if any(word in keyword for word in ['방법', '어떻게', '하는법', '팁', '가이드', '설명', '알아보기']):
-            intent_scores["Informational"] += 3
-        if any(word in keyword for word in ['추천', '비교', '순위', '리뷰', '후기', '평가']):
-            intent_scores["Commercial"] += 3
-        if any(word in keyword for word in ['학원', '과외', '수업', '강의', '센터', '클래스']):
-            intent_scores["Transactional"] += 2
-        if any(word in keyword for word in ['가격', '비용', '료', '얼마', '무료', '할인']):
-            intent_scores["Commercial"] += 2
+        # 2. 키워드 패턴 분석 (가중치 높음)
+        keyword_lower = keyword.lower()
         
-        # 콘텐츠 기반 의도 강화
-        informational_words = ['정보', '설명', '이해', '알아', '배우', '학습', '공부', '방법', '원리']
-        transactional_words = ['등록', '신청', '예약', '상담', '문의', '방문', '선택', '결정']
-        commercial_words = ['가격', '비용', '할인', '무료', '이벤트', '프로모션', '특가', '혜택']
-        navigational_words = ['홈페이지', '사이트', '블로그', '카페', '공식', '주소', '위치']
+        # 지역명 + 학원명 패턴 → 비교선택 의도 강함
+        location_patterns = ['서울', '부산', '대구', '인천', '광주', '대전', '울산', '세종', '경기', '강원', 
+                           '충북', '충남', '전북', '전남', '경북', '경남', '제주', '목동', '강남', '노원']
+        academy_patterns = ['학원', '스쿨', '아카데미', '센터', '클래스', '교육원']
         
-        for word in informational_words:
-            intent_scores["Informational"] += content_sample.count(word) * 0.1
-        for word in transactional_words:
-            intent_scores["Transactional"] += content_sample.count(word) * 0.1
-        for word in commercial_words:
-            intent_scores["Commercial"] += content_sample.count(word) * 0.1
-        for word in navigational_words:
-            intent_scores["Navigational"] += content_sample.count(word) * 0.1
+        has_location = any(loc in keyword_lower for loc in location_patterns)
+        has_academy = any(acad in keyword_lower for acad in academy_patterns)
         
-        # 최고 점수 의도 결정
+        if has_location and has_academy:
+            intent_scores["비교선택"] += 5
+            intent_scores["등록상담"] += 3
+        
+        # 특정 키워드 패턴별 의도 분석
+        if any(word in keyword_lower for word in ['추천', '순위', '베스트', '좋은', '유명한', '잘하는']):
+            intent_scores["비교선택"] += 4
+        if any(word in keyword_lower for word in ['후기', '리뷰', '평가', '경험', '솔직', '실제']):
+            intent_scores["후기검증"] += 4
+        if any(word in keyword_lower for word in ['상담', '등록', '수강', '신청', '문의', '방문']):
+            intent_scores["등록상담"] += 4
+        if any(word in keyword_lower for word in ['방법', '어떻게', '팁', '노하우', '비법', '효과']):
+            intent_scores["정보수집"] += 4
+        if any(word in keyword_lower for word in ['가격', '비용', '수강료', '얼마', '할인']):
+            intent_scores["비교선택"] += 3
+        
+        # 3. 콘텐츠 기반 의도 분석
+        # 비교선택 관련 단어들
+        comparison_words = ['선택', '비교', '추천', '결정', '고민', '장단점', '차이', '특징', '장점', '단점']
+        enrollment_words = ['등록', '상담', '신청', '수강', '방문', '연락', '문의', '전화', '예약', '체험']
+        info_words = ['정보', '알아보기', '이해', '학습', '공부', '지식', '원리', '개념', '설명']
+        review_words = ['후기', '리뷰', '경험', '솔직', '실제', '진짜', '사실', '평가', '만족', '불만']
+        
+        for word in comparison_words:
+            intent_scores["비교선택"] += content_sample.count(word) * 0.2
+        for word in enrollment_words:
+            intent_scores["등록상담"] += content_sample.count(word) * 0.2
+        for word in info_words:
+            intent_scores["정보수집"] += content_sample.count(word) * 0.2
+        for word in review_words:
+            intent_scores["후기검증"] += content_sample.count(word) * 0.2
+        
+        # 4. 최고 점수 의도 결정
         primary_intent = max(intent_scores, key=intent_scores.get)
+        primary_score = intent_scores[primary_intent]
         
-        # 의도별 상세 분석
-        intent_descriptions = {
-            "Informational": f"'{keyword}' 관련 정보를 탐색하려는 의도가 강합니다. 사용자들은 해당 주제에 대한 기본 지식, 방법론, 개념 이해를 원하고 있습니다.",
-            "Transactional": f"'{keyword}' 서비스나 상품을 실제로 이용하려는 의도가 강합니다. 등록, 신청, 구매 등 구체적인 행동을 준비하고 있습니다.",
-            "Commercial": f"'{keyword}' 관련 상품이나 서비스를 비교 검토하려는 의도가 강합니다. 가격, 후기, 평판 등을 통해 의사결정을 준비하고 있습니다.",
-            "Navigational": f"'{keyword}' 관련 특정 웹사이트나 서비스에 접근하려는 의도가 강합니다. 이미 알고 있는 브랜드나 서비스를 찾고 있습니다."
-        }
+        # 5. 구체적이고 실용적인 검색의도 설명 생성
+        if primary_intent == "비교선택":
+            if has_location:
+                location = next((loc for loc in location_patterns if loc in keyword_lower), "해당 지역")
+                analysis = f"🎯 **학원 선택 단계**: {location}에서 {keyword} 관련 학원들을 비교하여 자신에게 맞는 곳을 선택하려고 합니다. 커리큘럼, 강사진, 위치, 가격 등을 종합적으로 검토하고 있습니다."
+            else:
+                analysis = f"🎯 **서비스 비교 단계**: {keyword} 관련 여러 옵션을 비교하여 최적의 선택을 하려고 합니다. 특징, 장단점, 가격대를 면밀히 검토하고 있습니다."
         
-        # 2차 의도도 추가
+        elif primary_intent == "등록상담":
+            analysis = f"📞 **실행 준비 단계**: {keyword}에 대해 구체적인 행동을 준비 중입니다. 상담 받기, 등록하기, 체험해보기 등 실제 서비스 이용을 고려하고 있습니다."
+        
+        elif primary_intent == "후기검증":
+            analysis = f"🔍 **신뢰성 검증 단계**: {keyword}에 대한 실제 이용자들의 생생한 경험담을 찾고 있습니다. 광고가 아닌 진짜 후기를 통해 객관적 판단을 하려고 합니다."
+        
+        else:  # 정보수집
+            analysis = f"📚 **기초 학습 단계**: {keyword}에 대한 기본적인 정보와 지식을 쌓으려고 합니다. 개념, 방법론, 효과 등에 대해 알아보는 단계입니다."
+        
+        # 6. 2차 의도가 강한 경우 추가 설명
         sorted_intents = sorted(intent_scores.items(), key=lambda x: x[1], reverse=True)
-        secondary_intent = sorted_intents[1][0] if len(sorted_intents) > 1 and sorted_intents[1][1] > 0 else None
-        
-        analysis = intent_descriptions[primary_intent]
-        if secondary_intent and intent_scores[secondary_intent] > intent_scores[primary_intent] * 0.5:
-            analysis += f" 또한 {secondary_intent.lower()} 특성도 함께 보입니다."
+        if len(sorted_intents) > 1:
+            secondary_intent = sorted_intents[1][0]
+            secondary_score = sorted_intents[1][1]
+            
+            if secondary_score > primary_score * 0.6:  # 2차 의도도 상당히 강한 경우
+                secondary_descriptions = {
+                    "비교선택": "여러 옵션 비교",
+                    "등록상담": "실제 행동 준비",
+                    "후기검증": "경험자 후기 검토",
+                    "정보수집": "기초 정보 학습"
+                }
+                analysis += f" 동시에 {secondary_descriptions[secondary_intent]} 니즈도 보입니다."
         
         return analysis
         
-    except:
-        return f"'{keyword}' 관련 정보를 찾고 있는 사용자들의 검색 의도를 분석중입니다."
+    except Exception as e:
+        return f"🔍 {keyword} 관련 정보를 종합적으로 탐색하려는 의도가 감지됩니다."
 
 def analyze_morpheme_pairs(content, main_keyword):
     """네이버 방식 형태소 분석 및 Co-occurrence 네트워크"""
