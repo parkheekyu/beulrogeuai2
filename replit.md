@@ -106,6 +106,18 @@ Preferred communication style: Simple, everyday language.
 
 ## Recent Changes: Latest modifications
 
+- **2025-01-22**: 전문 글쓰기 가이드 완전 적용으로 칼럼 생성 시스템 최종 완성
+  - 첨부된 상세 글쓰기 가이드 기반 칼럼 생성 프롬프트 완전 재구성
+  - 7단계 구조화 프로세스: 도입부(가치입증→마인드리딩→공감→문제해결→보상), 본론부(주장→근거→사례→결론), 결론부(암시→독려→기대)
+  - 6가지 제목 스타일 가이드: 반전, 숫자강조, 호기심자극, 위기감, 전문가활용, 궁금증유발
+  - SEO 최적화 고도화: 키워드 형태소 변형 5개 이상, H1/H2 최적화, 21자 이내 제목 규칙
+  - 문체 스타일 정교화: 구어체 80% + 문어체 20%, 질문형 문장 3회 이상, 반론수용구조 2회 이상
+  - 과학적 근거 제시 의무화: 진화심리학/뇌과학/사회심리학 기반, 연구논문 인용, 출처 명시
+  - 스토리텔링 구성 강화: 시간/장소 구체적 묘사, 인물/대사/갈등/전환점, 감정서사 포함
+  - 2000-3000자 고품질 콘텐츠: 중학생 이해수준, 기억에 남는 한 문장 목표
+  - 체류유도 요소 추가: 시각적 구조화, 핵심요약, 독자참여유도, 실천과제 제시
+  - 금지요소 명확화: AI 어투, 자극적 제목, 모호한 표현, 유사문장 반복 차단
+
 - **2025-01-21**: Successfully integrated lablog.co.kr morphemeDiagnose API methodology into keyword analyzer
   - Implemented advanced morpheme pair analysis following lablog.co.kr's keyword1/keyword2/cnt1/cnt2 structure
   - Added co-occurrence frequency calculation for keyword relationships within sentence windows
