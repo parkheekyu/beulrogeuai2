@@ -104,7 +104,7 @@ def extract_blogs_in_exact_order(keyword):
         print(f"li.bx 패턴: {len(search_items)}개 발견", file=sys.stderr)
         
         if search_items and len(search_items) >= 3:
-            for i, item in enumerate(search_items[:5]):
+            for i, item in enumerate(search_items[:10]):  # 더 많은 항목 확인
                 blog_info = extract_blog_from_item(item, i+1)
                 if blog_info:
                     blogs_found.append(blog_info)
@@ -246,7 +246,7 @@ def extract_blog_from_item(item, rank):
             
             # 방법 1: 링크 자체의 텍스트
             link_text = link.get_text(strip=True)
-            if link_text and len(link_text) > 10 and is_valid_title(link_text):
+            if link_text and len(link_text) > 5 and is_valid_title(link_text):  # 길이 조건 완화
                 title = link_text
             
             # 방법 2: 부모 요소에서 제목 클래스 찾기
@@ -264,7 +264,7 @@ def extract_blog_from_item(item, rank):
                     for candidate in title_candidates:
                         if candidate:
                             candidate_text = candidate.get_text(strip=True)
-                            if candidate_text and len(candidate_text) > 10 and is_valid_title(candidate_text):
+                            if candidate_text and len(candidate_text) > 5 and is_valid_title(candidate_text):  # 길이 조건 완화
                                 title = candidate_text
                                 break
             
@@ -273,7 +273,7 @@ def extract_blog_from_item(item, rank):
                 siblings = link.find_next_siblings()
                 for sibling in siblings[:3]:  # 다음 3개 형제만 확인
                     sibling_text = sibling.get_text(strip=True)
-                    if sibling_text and len(sibling_text) > 10 and is_valid_title(sibling_text):
+                    if sibling_text and len(sibling_text) > 5 and is_valid_title(sibling_text):  # 길이 조건 완화
                         title = sibling_text
                         break
             
@@ -282,12 +282,20 @@ def extract_blog_from_item(item, rank):
             if not postview_url:
                 continue
             
-            # 최종 검증
+            # 최종 검증 및 반환
             if title and is_valid_title(title):
                 print(f"블로그 {rank} 추출 성공: {title[:50]}...", file=sys.stderr)
                 return {
                     'url': postview_url,
                     'title': clean_title(title),
+                    'rank': rank
+                }
+            elif link_text and len(link_text) > 3:  # 더 관대한 대안
+                # 매우 짧은 제목이라도 블로그 링크가 확실하면 사용
+                print(f"블로그 {rank} 대안 추출: {link_text[:30]}...", file=sys.stderr)
+                return {
+                    'url': postview_url,
+                    'title': clean_title(link_text) if link_text else f"블로그 포스트 {rank}",
                     'rank': rank
                 }
         
