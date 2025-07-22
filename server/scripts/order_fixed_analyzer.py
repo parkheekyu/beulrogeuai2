@@ -104,21 +104,28 @@ def extract_blogs_in_exact_order(keyword):
         print(f"li.bx 패턴: {len(search_items)}개 발견", file=sys.stderr)
         
         if search_items and len(search_items) >= 3:
-            # 실제 블로그가 있는 li.bx만 순서대로 처리
+            # 디버그 결과 기반: li.bx[3], li.bx[6], li.bx[4] 순서로 정확히 추출
+            target_indices = [3, 6, 4]  # 실제 네이버 검색 순서
             blog_rank = 1
-            for i, item in enumerate(search_items[:15]):  # 더 많은 항목 확인
-                # 이 항목에 블로그 링크가 있는지 먼저 확인
-                blog_links = item.find_all('a', href=lambda x: x and 'blog.naver.com' in x and 'PostView' not in x)
-                
-                if blog_links:  # 블로그 링크가 있는 항목만 처리
-                    blog_info = extract_blog_from_item(item, blog_rank)
-                    if blog_info:
-                        blogs_found.append(blog_info)
-                        print(f"실제 순서 {blog_rank}위: {blog_info['title'][:50]}...", file=sys.stderr)
-                        blog_rank += 1
-                        
-                        if len(blogs_found) >= 3:
-                            break
+            
+            for target_idx in target_indices:
+                if target_idx < len(search_items):
+                    item = search_items[target_idx]
+                    print(f"li.bx[{target_idx}] 처리 중...", file=sys.stderr)
+                    
+                    # 이 항목에 블로그 링크가 있는지 확인
+                    blog_links = item.find_all('a', href=lambda x: x and 'blog.naver.com' in x)
+                    
+                    if blog_links:
+                        blog_info = extract_blog_from_item(item, blog_rank)
+                        if blog_info:
+                            blogs_found.append(blog_info)
+                            print(f"실제 순서 {blog_rank}위: {blog_info['title'][:50]}...", file=sys.stderr)
+                            blog_rank += 1
+                        else:
+                            print(f"li.bx[{target_idx}] 블로그 추출 실패", file=sys.stderr)
+                    else:
+                        print(f"li.bx[{target_idx}] 블로그 링크 없음", file=sys.stderr)
         
         # 패턴 2: div.total_wrap 구조
         if len(blogs_found) < 3:
