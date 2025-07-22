@@ -206,26 +206,61 @@ export default function KeywordAnalyzer() {
               </Card>
             )}
 
-            {/* 형태소 분석 - 컴팩트하게 */}
+            {/* 추천 키워드 (형태소 분석) - 칼럼 생성기에서 사용 */}
             {analysisResult.morpheme_pairs && analysisResult.morpheme_pairs.length > 0 && (
               <Card className="p-4">
-                <div className="flex items-center gap-2 mb-3">
-                  <BarChart3 className="h-4 w-4 text-green-600" />
-                  <span className="font-medium text-sm">키워드 연관성 ({analysisResult.morpheme_pairs.length}개)</span>
+                <div className="flex items-center justify-between mb-3">
+                  <div className="flex items-center gap-2">
+                    <BarChart3 className="h-4 w-4 text-green-600" />
+                    <span className="font-medium text-sm">추천 키워드 ({analysisResult.morpheme_pairs.length}개)</span>
+                    <span className="text-xs text-gray-500">• 칼럼 생성기에서 활용</span>
+                  </div>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      const recommendedKeywords = analysisResult.morpheme_pairs!
+                        .slice(0, 15)
+                        .map(pair => pair.keyword2)
+                        .filter(Boolean)
+                        .join(', ');
+                      
+                      navigator.clipboard.writeText(recommendedKeywords);
+                      toast({
+                        title: "추천 키워드 복사 완료",
+                        description: "칼럼 생성기의 연관키워드 필드에 붙여넣기 하세요!",
+                      });
+                    }}
+                  >
+                    <Copy className="h-3 w-3 mr-1" />
+                    키워드 복사
+                  </Button>
                 </div>
+                
+                {/* 추천 키워드 목록 */}
+                <div className="bg-blue-50 dark:bg-blue-900/20 p-3 rounded-lg mb-4">
+                  <div className="text-xs text-blue-600 dark:text-blue-300 mb-2 font-medium">
+                    📝 칼럼 생성용 추천 키워드 (상위 15개)
+                  </div>
+                  <div className="text-sm text-gray-700 dark:text-gray-300">
+                    {analysisResult.morpheme_pairs.slice(0, 15).map(pair => pair.keyword2).filter(Boolean).join(', ')}
+                  </div>
+                </div>
+                
+                {/* 상세 형태소 분석 */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
                   {analysisResult.morpheme_pairs.slice(0, 10).map((pair, index) => {
                     const getCategoryColor = (category?: string) => {
                       switch (category) {
-                        case 'business': return 'bg-emerald-100 text-emerald-700';
-                        case 'education': return 'bg-blue-100 text-blue-700';
-                        case 'emotion': return 'bg-red-100 text-red-700';
-                        case 'action': return 'bg-green-100 text-green-700';
-                        case 'result': return 'bg-yellow-100 text-yellow-700';
-                        case 'feature': return 'bg-purple-100 text-purple-700';
-                        case 'location': return 'bg-orange-100 text-orange-700';
-                        case 'finance': return 'bg-pink-100 text-pink-700';
-                        default: return 'bg-gray-100 text-gray-700';
+                        case 'business': return 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300';
+                        case 'education': return 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300';
+                        case 'emotion': return 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300';
+                        case 'action': return 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300';
+                        case 'result': return 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-300';
+                        case 'feature': return 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300';
+                        case 'location': return 'bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-300';
+                        case 'finance': return 'bg-pink-100 text-pink-700 dark:bg-pink-900/30 dark:text-pink-300';
+                        default: return 'bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-300';
                       }
                     };
 
@@ -236,7 +271,7 @@ export default function KeywordAnalyzer() {
                       >
                         <div className="flex items-center justify-between mb-1">
                           <span className="font-medium text-sm">
-                            {pair.keyword2}
+                            {pair.keyword1} → {pair.keyword2}
                           </span>
                           <span className={`px-2 py-0.5 text-xs rounded ${getCategoryColor(pair.category)}`}>
                             {pair.category || 'general'}
@@ -244,6 +279,7 @@ export default function KeywordAnalyzer() {
                         </div>
                         <div className="text-xs text-gray-500 space-x-2">
                           <span>빈도: {pair.cnt2}</span>
+                          <span>연관성: {pair.co_occurrence}</span>
                           <span>TF: {pair.tf_score?.toFixed(3)}</span>
                         </div>
                       </div>

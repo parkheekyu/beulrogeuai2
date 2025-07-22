@@ -126,12 +126,36 @@ export default function ColumnGenerator() {
     if (keywordData) {
       try {
         const parsedData = JSON.parse(keywordData);
-        if (parsedData.word_frequency && parsedData.word_frequency.length > 0) {
-          // 형태소 분석 결과를 쉼표로 구분된 문자열로 변환
-          const keywords = parsedData.word_frequency
+        
+        let keywords = '';
+        let keywordCount = 0;
+        
+        // 우선적으로 형태소 분석 결과(morpheme_pairs) 사용
+        if (parsedData.morpheme_pairs && parsedData.morpheme_pairs.length > 0) {
+          keywords = parsedData.morpheme_pairs
+            .slice(0, 15) // 상위 15개만 선택
+            .map((pair: {keyword2: string}) => pair.keyword2)
+            .filter(Boolean) // 빈 값 제거
+            .join(', ');
+          keywordCount = parsedData.morpheme_pairs.length;
+          
+          setColumnData(prev => ({
+            ...prev,
+            relatedKeywords: keywords
+          }));
+          
+          toast({
+            title: "추천 키워드 불러오기 완료",
+            description: `형태소 분석 결과 ${keywordCount}개 중 상위 15개를 불러왔습니다`,
+          });
+          
+        } else if (parsedData.word_frequency && parsedData.word_frequency.length > 0) {
+          // 대안으로 word_frequency 사용 (배열 형태)
+          keywords = parsedData.word_frequency
             .slice(0, 20) // 상위 20개만 선택
             .map((item: {word: string, count: number}) => item.word)
             .join(', ');
+          keywordCount = parsedData.word_frequency.length;
           
           setColumnData(prev => ({
             ...prev,
@@ -140,8 +164,28 @@ export default function ColumnGenerator() {
           
           toast({
             title: "키워드 불러오기 완료",
-            description: `키워드 분석기 결과 ${parsedData.word_frequency.length}개 중 상위 20개를 불러왔습니다`,
+            description: `단어 빈도 분석 결과 ${keywordCount}개 중 상위 20개를 불러왔습니다`,
           });
+          
+        } else if (parsedData.word_frequency && typeof parsedData.word_frequency === 'object') {
+          // 대안으로 word_frequency 사용 (객체 형태)
+          const keywordEntries = Object.entries(parsedData.word_frequency)
+            .sort(([,a], [,b]) => (b as number) - (a as number))
+            .slice(0, 20);
+          
+          keywords = keywordEntries.map(([word]) => word).join(', ');
+          keywordCount = Object.keys(parsedData.word_frequency).length;
+          
+          setColumnData(prev => ({
+            ...prev,
+            relatedKeywords: keywords
+          }));
+          
+          toast({
+            title: "키워드 불러오기 완료",
+            description: `단어 빈도 분석 결과 ${keywordCount}개 중 상위 20개를 불러왔습니다`,
+          });
+          
         } else {
           toast({
             title: "키워드 없음",
