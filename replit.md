@@ -106,6 +106,16 @@ Preferred communication style: Simple, everyday language.
 
 ## Recent Changes: Latest modifications
 
+- **2025-01-22**: 네이버 방법론 기반 고도화 키워드 분석 시스템 구축
+  - 키워드 수집 파이프라인: 실시간 로그 수집 → 전처리 → 형태소 분석 → 품사 태깅 → n-gram 추출 → 통계 집계
+  - 의도 분류: informational/transactional/navigational/local 4가지 Intent Classification
+  - 형태소 분석: 품사별 가중치 적용, 복합어 처리, 불용어 필터링
+  - Co-occurrence 네트워크: 윈도우 크기 5 기반 키워드 연관성 분석
+  - TF-IDF 중요도 분석: 문서별 키워드 통계적 중요도 계산
+  - N-gram 구문 분석: 2-gram, 3-gram 연속 단어 조합 빈도 추출
+  - 의미적 클러스터링: 교육_학습, 마케팅_홍보, 상담_컨설팅, 창업_사업, 기술_도구 카테고리 분류
+  - advanced_keyword_analyzer.py 완성: 네이버의 키워드 처리 방법론 완전 적용
+
 - **2025-01-22**: 키워드 분석기 순서 정확성 문제 완전 해결
   - 네이버 검색 결과 순서 정확성 보장: 동적 li.bx 분석으로 모든 키워드 지원
   - .title_link 필터링 적용: 정확한 제목이 있는 블로그만 순서대로 추출

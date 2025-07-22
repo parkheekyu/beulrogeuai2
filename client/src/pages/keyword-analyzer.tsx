@@ -22,6 +22,24 @@ interface BlogContent {
   length: number;
 }
 
+interface EnhancedAnalysis {
+  intent_classification: string;
+  morpheme_analysis: Record<string, number>;
+  cooccurrence_network: Record<string, Record<string, number>>;
+  tfidf_keywords: Record<string, number>;
+  ngram_analysis: {
+    bigrams: Record<string, number>;
+    trigrams: Record<string, number>;
+  };
+  semantic_clusters: Record<string, number>;
+  trend_indicators: {
+    content_freshness: number;
+    engagement_signals: number;
+    topic_diversity: number;
+    authority_indicators: number;
+  };
+}
+
 interface AnalysisResult {
   keyword: string;
   blogs_found: number;
@@ -30,12 +48,14 @@ interface AnalysisResult {
   search_intent?: string;
   total_words: number;
   blog_contents?: BlogContent[];
+  enhanced_analysis?: EnhancedAnalysis;
   error?: string;
 }
 
 export default function KeywordAnalyzer() {
   const [keyword, setKeyword] = useState("");
   const [analysisResult, setAnalysisResult] = useState<AnalysisResult | null>(null);
+  const [enhancedMode, setEnhancedMode] = useState(false);
   const { toast } = useToast();
 
   // 진행상황 복원
@@ -71,7 +91,10 @@ export default function KeywordAnalyzer() {
         headers: {
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({ keyword: searchKeyword }),
+        body: JSON.stringify({ 
+          keyword: searchKeyword, 
+          enhanced: enhancedMode 
+        }),
       });
 
       if (!response.ok) {
@@ -174,6 +197,20 @@ export default function KeywordAnalyzer() {
                 onKeyPress={(e) => e.key === 'Enter' && handleAnalyze()}
               />
             </div>
+            
+            <div className="flex items-center space-x-2">
+              <input
+                type="checkbox"
+                id="enhanced"
+                checked={enhancedMode}
+                onChange={(e) => setEnhancedMode(e.target.checked)}
+                className="rounded border border-gray-300"
+              />
+              <Label htmlFor="enhanced" className="text-sm">
+                고도화 분석 (의도 분석, 형태소 분석, co-occurrence 네트워크)
+              </Label>
+            </div>
+            
             <Button 
               onClick={handleAnalyze}
               disabled={analyzeKeywordMutation.isPending}
@@ -182,7 +219,7 @@ export default function KeywordAnalyzer() {
               {analyzeKeywordMutation.isPending ? (
                 <>
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  분석 중...
+                  {enhancedMode ? "고도화 분석 중..." : "분석 중..."}
                 </>
               ) : (
                 <>
@@ -628,6 +665,216 @@ export default function KeywordAnalyzer() {
                   </p>
                 </CardContent>
               </Card>
+            )}
+
+            {/* 고도화 분석 결과 */}
+            {analysisResult.enhanced_analysis && (
+              <>
+                {/* 검색 의도 분석 */}
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="flex items-center gap-2">
+                      <Target className="h-5 w-5" />
+                      검색 의도 분석 (네이버 방법론)
+                    </CardTitle>
+                    <CardDescription>
+                      사용자 쿼리의 의도를 4가지 타입으로 분류
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="bg-blue-50 dark:bg-blue-900/20 p-6 rounded-lg">
+                      <div className="text-xl font-bold text-blue-700 dark:text-blue-300 capitalize mb-2">
+                        {analysisResult.enhanced_analysis.intent_classification}
+                      </div>
+                      <div className="text-gray-600 dark:text-gray-400">
+                        {analysisResult.enhanced_analysis.intent_classification === 'informational' && 
+                          '정보 탐색형: 사용자가 특정 주제에 대한 정보나 지식을 찾고 있습니다. 가이드, 방법, 노하우 등의 콘텐츠가 효과적입니다.'
+                        }
+                        {analysisResult.enhanced_analysis.intent_classification === 'transactional' && 
+                          '거래형: 사용자가 상품이나 서비스 구매를 고려하고 있습니다. 가격, 비교, 신청 등 전환 유도 콘텐츠가 중요합니다.'
+                        }
+                        {analysisResult.enhanced_analysis.intent_classification === 'navigational' && 
+                          '내비게이션형: 특정 웹사이트나 페이지를 찾고 있습니다. 브랜드명, 공식 사이트 등이 포함됩니다.'
+                        }
+                        {analysisResult.enhanced_analysis.intent_classification === 'local' && 
+                          '지역형: 특정 지역의 정보나 서비스를 찾고 있습니다. 위치, 근처, 지역명 등이 포함됩니다.'
+                        }
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+
+                {/* 의미적 클러스터 분석 */}
+                {Object.keys(analysisResult.enhanced_analysis.semantic_clusters).length > 0 && (
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="flex items-center gap-2">
+                        <BarChart3 className="h-5 w-5" />
+                        의미적 클러스터 분포
+                      </CardTitle>
+                      <CardDescription>
+                        콘텐츠의 주제적 특성을 카테고리별로 분석
+                      </CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="space-y-4">
+                        {Object.entries(analysisResult.enhanced_analysis.semantic_clusters)
+                          .sort(([,a], [,b]) => b - a)
+                          .map(([cluster, score]) => (
+                          <div key={cluster} className="space-y-2">
+                            <div className="flex justify-between items-center">
+                              <span className="font-medium text-lg">
+                                {cluster.replace('_', ' • ')}
+                              </span>
+                              <span className="text-sm font-bold text-purple-600">
+                                {Math.round(score * 100)}%
+                              </span>
+                            </div>
+                            <div className="w-full bg-gray-200 rounded-full h-3">
+                              <div 
+                                className="h-3 bg-gradient-to-r from-purple-500 to-indigo-500 rounded-full"
+                                style={{ width: `${score * 100}%` }}
+                              />
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </CardContent>
+                  </Card>
+                )}
+
+                {/* TF-IDF 중요 키워드 */}
+                {Object.keys(analysisResult.enhanced_analysis.tfidf_keywords).length > 0 && (
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="flex items-center gap-2">
+                        <TrendingUp className="h-5 w-5" />
+                        TF-IDF 중요도 분석
+                      </CardTitle>
+                      <CardDescription>
+                        문서별 키워드 중요도를 통계적으로 계산한 결과
+                      </CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                        {Object.entries(analysisResult.enhanced_analysis.tfidf_keywords)
+                          .slice(0, 15)
+                          .map(([word, score]) => (
+                          <div 
+                            key={word} 
+                            className="flex items-center justify-between bg-gradient-to-r from-orange-50 to-yellow-50 dark:from-orange-900/20 dark:to-yellow-900/20 p-3 rounded-lg border"
+                          >
+                            <span className="font-medium">{word}</span>
+                            <Badge variant="outline" className="bg-white">
+                              {score.toFixed(3)}
+                            </Badge>
+                          </div>
+                        ))}
+                      </div>
+                    </CardContent>
+                  </Card>
+                )}
+
+                {/* Co-occurrence 네트워크 */}
+                {Object.keys(analysisResult.enhanced_analysis.cooccurrence_network).length > 0 && (
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="flex items-center gap-2">
+                        <FileText className="h-5 w-5" />
+                        연관 키워드 네트워크
+                      </CardTitle>
+                      <CardDescription>
+                        함께 자주 사용되는 키워드 조합 분석 (윈도우 크기: 5)
+                      </CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="space-y-6">
+                        {Object.entries(analysisResult.enhanced_analysis.cooccurrence_network)
+                          .slice(0, 6)
+                          .map(([mainWord, relatedWords]) => (
+                          <div key={mainWord} className="border-l-4 border-green-500 pl-6">
+                            <div className="font-bold text-lg text-green-700 dark:text-green-300 mb-3">
+                              {mainWord}
+                            </div>
+                            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2">
+                              {Object.entries(relatedWords)
+                                .sort(([,a], [,b]) => b - a)
+                                .map(([word, count]) => (
+                                <Badge 
+                                  key={word} 
+                                  variant="secondary" 
+                                  className="justify-between p-2"
+                                >
+                                  <span>{word}</span>
+                                  <span className="ml-2 font-bold text-green-600">
+                                    {count}
+                                  </span>
+                                </Badge>
+                              ))}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </CardContent>
+                  </Card>
+                )}
+
+                {/* N-gram 분석 */}
+                {analysisResult.enhanced_analysis.ngram_analysis && (
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="flex items-center gap-2">
+                        <FileText className="h-5 w-5" />
+                        N-gram 구문 분석
+                      </CardTitle>
+                      <CardDescription>
+                        연속된 단어 조합의 빈도 분석
+                      </CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="grid md:grid-cols-2 gap-6">
+                        {/* Bigrams */}
+                        {Object.keys(analysisResult.enhanced_analysis.ngram_analysis.bigrams).length > 0 && (
+                          <div>
+                            <h4 className="font-semibold text-blue-600 dark:text-blue-400 mb-3">
+                              2-gram (단어 쌍)
+                            </h4>
+                            <div className="space-y-2">
+                              {Object.entries(analysisResult.enhanced_analysis.ngram_analysis.bigrams)
+                                .slice(0, 8)
+                                .map(([phrase, count]) => (
+                                <div key={phrase} className="flex justify-between items-center bg-blue-50 dark:bg-blue-900/20 p-2 rounded">
+                                  <span className="text-sm">{phrase}</span>
+                                  <Badge variant="outline">{count}</Badge>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+
+                        {/* Trigrams */}
+                        {Object.keys(analysisResult.enhanced_analysis.ngram_analysis.trigrams).length > 0 && (
+                          <div>
+                            <h4 className="font-semibold text-indigo-600 dark:text-indigo-400 mb-3">
+                              3-gram (구문)
+                            </h4>
+                            <div className="space-y-2">
+                              {Object.entries(analysisResult.enhanced_analysis.ngram_analysis.trigrams)
+                                .slice(0, 8)
+                                .map(([phrase, count]) => (
+                                <div key={phrase} className="flex justify-between items-center bg-indigo-50 dark:bg-indigo-900/20 p-2 rounded">
+                                  <span className="text-sm">{phrase}</span>
+                                  <Badge variant="outline">{count}</Badge>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    </CardContent>
+                  </Card>
+                )}
+              </>
             )}
           </div>
         )}

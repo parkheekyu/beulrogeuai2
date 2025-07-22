@@ -371,13 +371,13 @@ ${validatedData.businessProfile?.differentiators || '차별화된 방법'}으로
   // Keyword analysis endpoint (Hybrid approach: Web scraping + API)
   app.post("/api/analyze-keyword", async (req, res) => {
     try {
-      const { keyword } = req.body;
+      const { keyword, enhanced = false } = req.body;
       
       if (!keyword) {
         return res.status(400).json({ message: "키워드를 입력해주세요" });
       }
 
-      console.log(`키워드 분석 시작: ${keyword}`);
+      console.log(`키워드 분석 시작: ${keyword}${enhanced ? ' (고도화 모드)' : ''}`);
 
       // 순서 정확성 우선 Python 스크립트 실행
       const { spawn } = await import('child_process');
@@ -395,12 +395,54 @@ ${validatedData.businessProfile?.differentiators || '차별화된 방법'}으로
         console.log(`Python stderr: ${data}`);
       });
 
-      pythonProcess.on('close', (code) => {
+      pythonProcess.on('close', async (code) => {
         console.log(`Python process exited with code ${code}`);
         
         if (code === 0) {
           try {
             const result = JSON.parse(output);
+            
+            // 고도화 분석이 요청되고 블로그 데이터가 있는 경우 추가 분석 수행
+            if (enhanced && result.blog_contents && result.blog_contents.length > 0) {
+              try {
+                const blogDataJson = JSON.stringify(result.blog_contents);
+                const enhancedAnalysis = await new Promise<string>((resolve, reject) => {
+                  const enhancedProcess = spawn('python3', [
+                    'server/scripts/advanced_keyword_analyzer.py', 
+                    keyword, 
+                    blogDataJson
+                  ]);
+                  
+                  let enhancedOutput = '';
+                  let enhancedError = '';
+                  
+                  enhancedProcess.stdout.on('data', (data) => {
+                    enhancedOutput += data.toString();
+                  });
+                  
+                  enhancedProcess.stderr.on('data', (data) => {
+                    enhancedError += data.toString();
+                  });
+                  
+                  enhancedProcess.on('close', (code) => {
+                    if (code === 0) {
+                      resolve(enhancedOutput);
+                    } else {
+                      reject(new Error(`고도화 분석 실패: ${enhancedError}`));
+                    }
+                  });
+                });
+                
+                const enhancedResult = JSON.parse(enhancedAnalysis);
+                result.enhanced_analysis = enhancedResult;
+                
+                console.log('고도화 분석 완료');
+              } catch (enhancedError) {
+                console.error('고도화 분석 오류:', enhancedError);
+                // 고도화 분석 실패해도 기본 결과는 반환
+              }
+            }
+            
             res.json(result);
           } catch (parseError) {
             console.error('JSON 파싱 오류:', parseError);
