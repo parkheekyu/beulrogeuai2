@@ -371,13 +371,13 @@ ${validatedData.businessProfile?.differentiators || '차별화된 방법'}으로
   // Keyword analysis endpoint (Hybrid approach: Web scraping + API)
   app.post("/api/analyze-keyword", async (req, res) => {
     try {
-      const { keyword, enhanced = false } = req.body;
+      const { keyword } = req.body;
       
       if (!keyword) {
         return res.status(400).json({ message: "키워드를 입력해주세요" });
       }
 
-      console.log(`키워드 분석 시작: ${keyword}${enhanced ? ' (고도화 모드)' : ''}`);
+      console.log(`키워드 분석 시작: ${keyword}`);
 
       // 순서 정확성 우선 Python 스크립트 실행
       const { spawn } = await import('child_process');
@@ -395,62 +395,12 @@ ${validatedData.businessProfile?.differentiators || '차별화된 방법'}으로
         console.log(`Python stderr: ${data}`);
       });
 
-      pythonProcess.on('close', async (code) => {
+      pythonProcess.on('close', (code) => {
         console.log(`Python process exited with code ${code}`);
         
         if (code === 0) {
           try {
             const result = JSON.parse(output);
-            
-            // 고도화 분석이 요청되고 블로그 데이터가 있는 경우 추가 분석 수행
-            if (enhanced && result.blog_contents && result.blog_contents.length > 0) {
-              try {
-                const blogDataJson = JSON.stringify(result.blog_contents);
-                const enhancedAnalysis = await new Promise<string>((resolve, reject) => {
-                  const enhancedProcess = spawn('python3', [
-                    'server/scripts/advanced_keyword_analyzer.py', 
-                    keyword, 
-                    blogDataJson
-                  ]);
-                  
-                  let enhancedOutput = '';
-                  let enhancedError = '';
-                  
-                  enhancedProcess.stdout.on('data', (data) => {
-                    enhancedOutput += data.toString();
-                  });
-                  
-                  enhancedProcess.stderr.on('data', (data) => {
-                    enhancedError += data.toString();
-                  });
-                  
-                  enhancedProcess.on('close', (code) => {
-                    if (code === 0) {
-                      resolve(enhancedOutput);
-                    } else {
-                      reject(new Error(`고도화 분석 실패: ${enhancedError}`));
-                    }
-                  });
-                });
-                
-                const enhancedResult = JSON.parse(enhancedAnalysis);
-                result.enhanced_analysis = enhancedResult;
-                
-                // Integrate intent classification with search intent
-                if (enhancedResult.intent_classification) {
-                  const intentDescription = getIntentDescription(enhancedResult.intent_classification);
-                  result.search_intent = result.search_intent ? 
-                    `${intentDescription} | ${result.search_intent}` : 
-                    intentDescription;
-                }
-                
-                console.log('고도화 분석 완료');
-              } catch (enhancedError) {
-                console.error('고도화 분석 오류:', enhancedError);
-                // 고도화 분석 실패해도 기본 결과는 반환
-              }
-            }
-            
             res.json(result);
           } catch (parseError) {
             console.error('JSON 파싱 오류:', parseError);
@@ -598,20 +548,4 @@ ${validatedData.businessProfile?.differentiators || '차별화된 방법'}으로
 
   const httpServer = createServer(app);
   return httpServer;
-}
-
-// Helper function to get intent description
-function getIntentDescription(intent: string): string {
-  switch (intent) {
-    case 'informational':
-      return '[정보탐색형] 정보나 지식을 찾고 있는 의도';
-    case 'transactional':
-      return '[거래형] 구매나 서비스 이용을 고려하는 의도';
-    case 'navigational':
-      return '[내비게이션형] 특정 웹사이트나 페이지를 찾는 의도';
-    case 'local':
-      return '[지역형] 특정 지역의 정보나 서비스를 찾는 의도';
-    default:
-      return `[${intent}] 분류된 검색 의도`;
-  }
 }

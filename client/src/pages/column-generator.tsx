@@ -50,24 +50,7 @@ export default function ColumnGenerator() {
 
   // Load data from localStorage on component mount
   useEffect(() => {
-    // 키워드 분석기에서 온 데이터 먼저 확인
-    const keywordData = localStorage.getItem('keywordAnalysisData');
-    if (keywordData) {
-      try {
-        const parsedData = JSON.parse(keywordData);
-        setColumnData(parsedData);
-        localStorage.removeItem('keywordAnalysisData');
-        toast({
-          title: "키워드 분석 데이터 로드 완료",
-          description: "키워드 분석기에서 추출한 검색의도와 키워드가 자동으로 입력되었습니다",
-        });
-        return;
-      } catch (error) {
-        console.error('Error loading keyword analysis data:', error);
-      }
-    }
-
-    // 글감 추출기에서 온 일회성 데이터 확인
+    // 글감 추출기에서 온 일회성 데이터 먼저 확인
     const savedData = localStorage.getItem('columnData');
     if (savedData) {
       try {
