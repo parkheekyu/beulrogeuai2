@@ -379,7 +379,7 @@ export default function BusinessProfilePage() {
                     </div>
 
                     <div>
-                      <Label>개인 스토리 (공감 형성용)</Label>
+                      <Label>스토리텔링</Label>
                       <Textarea
                         value={currentProfile.story || ''}
                         onChange={(e) => updateProfileField('story', e.target.value)}
@@ -387,9 +387,6 @@ export default function BusinessProfilePage() {
                         rows={4}
                         disabled={!isEditing && selectedProfileId !== ''}
                       />
-                      <p className="text-xs text-slate-500 mt-1">
-                        칼럼 작성 시 독자와의 공감대 형성에 활용됩니다
-                      </p>
                     </div>
                   </div>
 
