@@ -40,7 +40,8 @@ export default function ColumnGenerator() {
       specialties: '',
       differentiators: '',
       credentials: '',
-      contact: ''
+      contact: '',
+      story: ''
     }
   });
 

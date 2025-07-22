@@ -177,6 +177,16 @@ export default function BusinessProfileForm({ profile, onChange }: BusinessProfi
               placeholder="스피치 지도사 1급, 심리상담사 2급, NLP 전문가"
             />
           </div>
+
+          <div className="md:col-span-2">
+            <Label>스토리텔링</Label>
+            <Textarea
+              value={profile.story || ''}
+              onChange={(e) => onChange('story', e.target.value)}
+              placeholder="예: 저 역시 20년 전, 처음 강단에 섰을 때를 생생히 기억합니다. 다리는 후들거리고, 목소리는 떨리고, 머릿속은 하얘졌죠. 그때의 저와 지금의 제가 다른 점이 있다면, 단지 그 불안을 다루는 방법을 알게 되었다는 것뿐입니다."
+              rows={4}
+            />
+          </div>
         </div>
       </CardContent>
     </Card>

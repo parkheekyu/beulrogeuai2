@@ -22,12 +22,7 @@ const navigationItems = [
     icon: FileText,
     path: "/",
   },
-  {
-    id: "seo-optimizer",
-    label: "SEO 최적화", 
-    icon: Search,
-    path: "/seo-optimizer",
-  },
+
   {
     id: "copy-generator",
     label: "카피 생성기",
