@@ -104,12 +104,21 @@ def extract_blogs_in_exact_order(keyword):
         print(f"li.bx 패턴: {len(search_items)}개 발견", file=sys.stderr)
         
         if search_items and len(search_items) >= 3:
-            for i, item in enumerate(search_items[:10]):  # 더 많은 항목 확인
-                blog_info = extract_blog_from_item(item, i+1)
-                if blog_info:
-                    blogs_found.append(blog_info)
-                    if len(blogs_found) >= 3:
-                        break
+            # 실제 블로그가 있는 li.bx만 순서대로 처리
+            blog_rank = 1
+            for i, item in enumerate(search_items[:15]):  # 더 많은 항목 확인
+                # 이 항목에 블로그 링크가 있는지 먼저 확인
+                blog_links = item.find_all('a', href=lambda x: x and 'blog.naver.com' in x and 'PostView' not in x)
+                
+                if blog_links:  # 블로그 링크가 있는 항목만 처리
+                    blog_info = extract_blog_from_item(item, blog_rank)
+                    if blog_info:
+                        blogs_found.append(blog_info)
+                        print(f"실제 순서 {blog_rank}위: {blog_info['title'][:50]}...", file=sys.stderr)
+                        blog_rank += 1
+                        
+                        if len(blogs_found) >= 3:
+                            break
         
         # 패턴 2: div.total_wrap 구조
         if len(blogs_found) < 3:
@@ -249,24 +258,22 @@ def extract_blog_from_item(item, rank):
             if link_text and len(link_text) > 5 and is_valid_title(link_text):  # 길이 조건 완화
                 title = link_text
             
-            # 방법 2: 부모 요소에서 제목 클래스 찾기
+            # 방법 2: 상위 항목에서 .title_link 클래스 찾기 (가장 정확한 제목)
             if not title:
-                parent = link.parent
-                if parent:
-                    title_candidates = [
-                        parent.select_one('.total_tit'),
-                        parent.select_one('.api_txt_lines'),
-                        parent.select_one('.title_link'),
-                        parent.select_one('dt a'),
-                        parent.select_one('h3'),
-                    ]
-                    
-                    for candidate in title_candidates:
-                        if candidate:
-                            candidate_text = candidate.get_text(strip=True)
-                            if candidate_text and len(candidate_text) > 5 and is_valid_title(candidate_text):  # 길이 조건 완화
-                                title = candidate_text
-                                break
+                # li.bx 항목에서 .title_link 찾기
+                title_link = None
+                current = link
+                for _ in range(5):  # 최대 5단계 상위로 이동
+                    if current.parent:
+                        current = current.parent
+                        title_link = current.select_one('.title_link')
+                        if title_link:
+                            break
+                
+                if title_link:
+                    candidate_text = title_link.get_text(strip=True)
+                    if candidate_text and len(candidate_text) > 5 and is_valid_title(candidate_text):
+                        title = candidate_text
             
             # 방법 3: 형제 요소에서 제목 찾기
             if not title:
