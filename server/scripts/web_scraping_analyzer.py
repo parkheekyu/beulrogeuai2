@@ -18,38 +18,36 @@ def get_naver_blogs_from_web_search(keyword, max_results=3):
             'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
         }
         
-        # 네이버 검색 URL 구성 (정확한 키워드 매칭을 위해 따옴표 추가)
-        encoded_keyword = quote(f'"{keyword}"')  # 따옴표로 감싸서 정확한 매칭
-        search_url = f"https://search.naver.com/search.naver?where=view&sm=tab_jum&query={encoded_keyword}"
-        
-        print(f"네이버 웹 검색 URL: {search_url}", file=sys.stderr)
-        
-        response = requests.get(search_url, headers=headers, timeout=10)
-        response.raise_for_status()
-        
-        soup = BeautifulSoup(response.text, 'html.parser')
-        
-        # 블로그 검색 결과 찾기
-        blog_items = []
-        
-        # 네이버 블로그 검색 결과를 순서대로 찾기
-        # 실제 검색 결과 순서를 유지하기 위해 더 정확한 셀렉터 사용
-        selectors = [
-            'li.bx',  # 검색 결과 항목
-            'div.total_wrap',  # 통합검색 결과
-            'div.detail_box'   # 상세 결과
+        # 두 가지 검색 방식 시도: 1) 정확한 키워드 매칭, 2) 일반 검색
+        search_attempts = [
+            (f'"{keyword}"', "정확한 매칭"),
+            (keyword, "일반 검색")
         ]
         
-        for selector in selectors:
-            result_items = soup.select(selector)
-            if result_items:
-                print(f"발견된 검색 결과: {len(result_items)}개 (셀렉터: {selector})", file=sys.stderr)
+        blog_items = []
+        
+        for search_keyword, search_type in search_attempts:
+            if blog_items:  # 이미 블로그를 찾았다면 다음 시도는 건너뛰기
+                break
                 
-                for item in result_items:
-                    # 각 검색 결과에서 블로그 링크 찾기
-                    blog_links = item.select('a[href*="blog.naver"]')
-                    
-                    for link in blog_links:
+            encoded_keyword = quote(search_keyword)
+            search_url = f"https://search.naver.com/search.naver?where=view&sm=tab_jum&query={encoded_keyword}"
+            
+            print(f"웹 스크래핑 URL: {search_url}", file=sys.stderr)
+            
+            try:
+                response = requests.get(search_url, headers=headers, timeout=10)
+                response.raise_for_status()
+                
+                soup = BeautifulSoup(response.text, 'html.parser')
+                
+                # 직접 모든 블로그 링크 찾기 (더 광범위한 방법)
+                all_blog_links = soup.find_all('a', href=lambda x: x and 'blog.naver' in x)
+                
+                print(f"발견된 블로그 링크: {len(all_blog_links)}개 ({search_type})", file=sys.stderr)
+                
+                # 블로그 링크에서 유효한 PostView URL 추출
+                for link in all_blog_links:
                         href = link.get('href')
                         if not href or 'blog.naver' not in href:
                             continue
