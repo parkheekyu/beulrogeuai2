@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Search, Target, BarChart3, FileText, Copy, BookOpen } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -41,6 +41,20 @@ export default function KeywordAnalyzer() {
   const [keyword, setKeyword] = useState("");
   const [analysisResult, setAnalysisResult] = useState<AnalysisResult | null>(null);
   const { toast } = useToast();
+
+  // 페이지 로드시 저장된 분석 결과 복원
+  useEffect(() => {
+    const savedResult = localStorage.getItem('keywordAnalysisResult');
+    if (savedResult) {
+      try {
+        const parsedResult = JSON.parse(savedResult);
+        setAnalysisResult(parsedResult);
+        setKeyword(parsedResult.keyword || "");
+      } catch (error) {
+        console.error('저장된 분석 결과 불러오기 실패:', error);
+      }
+    }
+  }, []);
 
   const analyzeKeywordMutation = useMutation({
     mutationFn: async (keyword: string) => {
