@@ -286,11 +286,14 @@ export default function KeywordAnalyzer() {
                     {analysisResult.morpheme_pairs.map((pair, index) => {
                       const getCategoryColor = (category?: string) => {
                         switch (category) {
+                          case 'business': return 'bg-emerald-100 text-emerald-800';
                           case 'education': return 'bg-blue-100 text-blue-800';
                           case 'emotion': return 'bg-red-100 text-red-800';
                           case 'action': return 'bg-green-100 text-green-800';
                           case 'result': return 'bg-yellow-100 text-yellow-800';
                           case 'feature': return 'bg-purple-100 text-purple-800';
+                          case 'location': return 'bg-orange-100 text-orange-800';
+                          case 'finance': return 'bg-pink-100 text-pink-800';
                           default: return 'bg-gray-100 text-gray-800';
                         }
                       };

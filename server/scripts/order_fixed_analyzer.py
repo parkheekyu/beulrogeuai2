@@ -572,7 +572,7 @@ def analyze_morpheme_pairs(content, main_keyword):
         significant_words = []
         
         for word, freq in word_freq.items():
-            if freq >= 3:  # 최소 3회 이상 등장
+            if freq >= 2:  # 최소 2회 이상 등장 (기준 완화)
                 tf_score = freq / total_words
                 # 단어 길이 가중치 (더 긴 단어에 높은 점수)
                 length_weight = min(2.0, len(word) / 2)
@@ -603,9 +603,14 @@ def analyze_morpheme_pairs(content, main_keyword):
                 if main_keyword_clean in sentence and word in sentence:
                     co_occurrence += 1
             
-            if co_occurrence > 0:
+            # 공출현이 없어도 높은 빈도의 중요 단어들은 포함
+            if co_occurrence > 0 or word_freq[word] >= 5:
+                # 공출현이 없으면 1로 설정
+                if co_occurrence == 0:
+                    co_occurrence = 1
+                
                 # 의미적 관련성 스코어 계산
-                semantic_score = co_occurrence / len(sentences) * 100
+                semantic_score = co_occurrence / max(len(sentences), 1) * 100
                 
                 # 키워드 카테고리 분류
                 category = classify_keyword_category(word)
@@ -633,11 +638,14 @@ def analyze_morpheme_pairs(content, main_keyword):
 def classify_keyword_category(word):
     """키워드 카테고리 분류"""
     categories = {
+        'business': ['사업', '창업', '운영', '수익', '투자', '자본', '경영', '매출', '법인', '등록'],
         'education': ['학원', '수업', '강의', '교육', '학습', '과외', '선생', '강사', '교사', '스쿨'],
         'emotion': ['불안', '걱정', '두려', '자신', '확신', '만족', '기대', '희망', '감정'],
         'action': ['방법', '연습', '훈련', '실습', '체험', '도전', '시작', '준비', '계획'],
         'result': ['효과', '결과', '성과', '향상', '개선', '발전', '성공', '합격', '달성'],
-        'feature': ['특징', '장점', '단점', '차이', '비교', '선택', '추천', '후기', '평가']
+        'feature': ['특징', '장점', '단점', '차이', '비교', '선택', '추천', '후기', '평가'],
+        'location': ['서울', '호치민', '베트남', '국내', '해외', '현지', '지역', '위치', '주소'],
+        'finance': ['가격', '비용', '할인', '무료', '달러', '수수료', '주식', '주가', '금리']
     }
     
     for category, keywords in categories.items():
