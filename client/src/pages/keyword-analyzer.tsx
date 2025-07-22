@@ -6,40 +6,11 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useToast } from "@/hooks/use-toast";
 import { useMutation } from "@tanstack/react-query";
-
-interface MorphemePair {
-  keyword1: string;
-  keyword2: string;
-  cnt1: number;
-  cnt2: number;
-  co_occurrence: number;
-  semantic_score?: number;
-  category?: string;
-  tf_score?: number;
-}
-
-interface BlogContent {
-  title: string;
-  content: string;
-  url?: string;
-  rank?: number;
-}
-
-interface AnalysisResult {
-  keyword: string;
-  blogs_found: number;
-  blogs_extracted: number;
-  total_words: number;
-  search_intent?: string;
-  morpheme_pairs?: MorphemePair[];
-  word_frequency?: Record<string, number>;
-  blog_contents?: BlogContent[];
-  error?: string;
-}
+import { KeywordAnalysisResult } from "@/lib/types";
 
 export default function KeywordAnalyzer() {
   const [keyword, setKeyword] = useState("");
-  const [analysisResult, setAnalysisResult] = useState<AnalysisResult | null>(null);
+  const [analysisResult, setAnalysisResult] = useState<KeywordAnalysisResult | null>(null);
   const { toast } = useToast();
 
   const analyzeKeywordMutation = useMutation({
@@ -56,46 +27,35 @@ export default function KeywordAnalyzer() {
       
       return response.json();
     },
-    onSuccess: (data: AnalysisResult) => {
+    onSuccess: (data: KeywordAnalysisResult) => {
       setAnalysisResult(data);
       
-      // 결과를 localStorage에 저장 (칼럼 생성기에서 사용하기 위해)
-      if (!data.error) {
-        // morpheme_pairs에서 word_frequency 형식으로 변환
-        const wordFrequency = data.morpheme_pairs?.map(pair => ({
-          word: pair.keyword2,
-          count: pair.cnt2
-        })) || [];
-        
-        // 기존 word_frequency가 있으면 그것도 추가
-        if (data.word_frequency) {
-          const existingWords = new Set(wordFrequency.map(w => w.word));
-          Object.entries(data.word_frequency).forEach(([word, count]) => {
-            if (!existingWords.has(word)) {
-              wordFrequency.push({ word, count: count as number });
-            }
-          });
-        }
-        
-        const saveData = {
-          ...data,
-          word_frequency: wordFrequency
-        };
-        localStorage.setItem('keywordAnalysisResult', JSON.stringify(saveData));
+      // 결과를 localStorage에 저장 (칼럼 생성기에서 사용하기 위해)  
+      const wordFrequency = data.morpheme_pairs?.map(pair => ({
+        word: pair.keyword2,
+        count: pair.cnt2
+      })) || [];
+      
+      // 기존 word_frequency가 있으면 그것도 추가
+      if (data.word_frequency) {
+        const existingWords = new Set(wordFrequency.map(w => w.word));
+        Object.entries(data.word_frequency).forEach(([word, count]) => {
+          if (!existingWords.has(word)) {
+            wordFrequency.push({ word, count: count as number });
+          }
+        });
       }
       
-      if (data.error) {
-        toast({
-          title: "분석 중 오류 발생",
-          description: data.error,
-          variant: "destructive",
-        });
-      } else {
-        toast({
-          title: "키워드 분석 완료",
-          description: `${data.blogs_extracted}개 블로그에서 ${data.total_words}개 단어를 분석했습니다.`,
-        });
-      }
+      const saveData = {
+        ...data,
+        word_frequency: wordFrequency
+      };
+      localStorage.setItem('keywordAnalysisResult', JSON.stringify(saveData));
+      
+      toast({
+        title: "키워드 분석 완료",
+        description: `${data.blogs_extracted}개 블로그에서 ${data.total_words}개 단어를 분석했습니다.`,
+      });
     },
     onError: (error) => {
       toast({
@@ -206,7 +166,121 @@ export default function KeywordAnalyzer() {
               </Card>
             )}
 
-            {/* 추천 키워드 (형태소 분석) - 칼럼 생성기에서 사용 */}
+            {/* lablog 방식 고급 형태소 분석 */}
+            {analysisResult.advanced_morpheme_analysis && analysisResult.advanced_morpheme_analysis.morpheme_pairs && analysisResult.advanced_morpheme_analysis.morpheme_pairs.length > 0 && (
+              <Card className="p-4">
+                <div className="flex items-center justify-between mb-3">
+                  <div className="flex items-center gap-2">
+                    <BarChart3 className="h-4 w-4 text-blue-600" />
+                    <span className="font-medium text-sm">lablog 방식 형태소 분석 ({analysisResult.advanced_morpheme_analysis.morpheme_pairs.length}개)</span>
+                    <span className="text-xs text-gray-500">• 고급 의미분석</span>
+                  </div>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      const morphemeText = analysisResult.advanced_morpheme_analysis!.morpheme_pairs
+                        .slice(0, 20)
+                        .map(pair => `${pair.keyword1}→${pair.keyword2}(${pair.co_occurrence})`)
+                        .join('\n');
+                      
+                      navigator.clipboard.writeText(morphemeText);
+                      toast({
+                        title: "형태소 분석 결과 복사됨",
+                        description: "고급 형태소 분석 결과가 클립보드에 복사되었습니다.",
+                      });
+                    }}
+                  >
+                    <Copy className="h-3 w-3 mr-1" />
+                    분석결과 복사
+                  </Button>
+                </div>
+                
+                {/* 카테고리별 통계 */}
+                {analysisResult.advanced_morpheme_analysis.category_analysis && Object.keys(analysisResult.advanced_morpheme_analysis.category_analysis).length > 0 && (
+                  <div className="mb-4 p-3 bg-gradient-to-r from-blue-50 to-purple-50 dark:from-blue-900/20 dark:to-purple-900/20 rounded-lg">
+                    <div className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">카테고리별 분석</div>
+                    <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+                      {Object.entries(analysisResult.advanced_morpheme_analysis.category_analysis).map(([category, stats]: [string, any]) => {
+                        const getCategoryIcon = (cat: string) => {
+                          switch (cat) {
+                            case 'education': return '🎓';
+                            case 'emotion': return '💭';
+                            case 'action': return '⚡';
+                            case 'result': return '🎯';
+                            case 'feature': return '✨';
+                            case 'business': return '💼';
+                            case 'location': return '📍';
+                            case 'finance': return '💰';
+                            default: return '📄';
+                          }
+                        };
+                        
+                        return (
+                          <div key={category} className="text-center p-2 bg-white dark:bg-gray-800 rounded border">
+                            <div className="text-lg">{getCategoryIcon(category)}</div>
+                            <div className="text-xs font-medium text-gray-600 dark:text-gray-400">{category}</div>
+                            <div className="text-sm font-bold text-blue-600">{stats.percentage}%</div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+                
+                {/* lablog 방식 형태소 쌍 목록 */}
+                <div className="space-y-2">
+                  {analysisResult.advanced_morpheme_analysis.morpheme_pairs.slice(0, 12).map((pair: any, index) => {
+                    const getCategoryColor = (category?: string) => {
+                      switch (category) {
+                        case 'business': return 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300';
+                        case 'education': return 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300';
+                        case 'emotion': return 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300';
+                        case 'action': return 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300';
+                        case 'result': return 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-300';
+                        case 'feature': return 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300';
+                        case 'location': return 'bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-300';
+                        case 'finance': return 'bg-pink-100 text-pink-700 dark:bg-pink-900/30 dark:text-pink-300';
+                        default: return 'bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-300';
+                      }
+                    };
+
+                    return (
+                      <div key={index} className="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-800 rounded-lg">
+                        <div className="flex items-center gap-3">
+                          <div className="font-medium text-sm">
+                            <span className="text-blue-600">{pair.keyword1}</span>
+                            <span className="mx-2 text-gray-400">↔</span>
+                            <span className="text-purple-600">{pair.keyword2}</span>
+                          </div>
+                          <div className="flex gap-1">
+                            <span className={`px-2 py-0.5 text-xs rounded ${getCategoryColor(pair.category1)}`}>
+                              {pair.category1}
+                            </span>
+                            <span className={`px-2 py-0.5 text-xs rounded ${getCategoryColor(pair.category2)}`}>
+                              {pair.category2}
+                            </span>
+                          </div>
+                        </div>
+                        <div className="text-xs text-gray-500 space-x-2">
+                          <span>공출현: {pair.co_occurrence}</span>
+                          <span>의미점수: {pair.semantic_score}</span>
+                          <span>유사도: {(pair.jaccard_similarity * 100).toFixed(1)}%</span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+                
+                {analysisResult.advanced_morpheme_analysis.morpheme_pairs.length > 12 && (
+                  <div className="text-center mt-3 text-xs text-gray-500">
+                    상위 12개만 표시 (전체 {analysisResult.advanced_morpheme_analysis.morpheme_pairs.length}개)
+                  </div>
+                )}
+              </Card>
+            )}
+
+            {/* 추천 키워드 (기존 형태소 분석) - 칼럼 생성기에서 사용 */}
             {analysisResult.morpheme_pairs && analysisResult.morpheme_pairs.length > 0 && (
               <Card className="p-4">
                 <div className="flex items-center justify-between mb-3">

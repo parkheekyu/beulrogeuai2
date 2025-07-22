@@ -482,101 +482,133 @@ def simple_word_analysis(text, keyword):
     return dict(word_freq.most_common(20))
 
 def analyze_search_intent(keyword, content):
-    """고도화된 검색의도 분석 - 학원업계 특화 분석"""
+    """lablog 방식 검색의도 분석 - 형태소 기반 정교한 분석"""
     try:
-        content_sample = content[:3000]  # 더 많은 콘텐츠 분석
+        content_sample = content[:4000]  # 더 많은 콘텐츠 분석
         
-        # 1. 의도 분류 점수 계산
+        # 1. 키워드 형태소 분석 (lablog 방식 모방)
+        keyword_morphemes = re.findall(r'[가-힣]{2,}', keyword.lower())
+        
+        # 2. 의도 분류 점수 계산 (전문 글쓰기 가이드 기반)
         intent_scores = {
-            "비교선택": 0,     # 학원 비교하여 선택하려는 의도
-            "등록상담": 0,     # 실제 등록/상담 받으려는 의도  
-            "정보수집": 0,     # 해당 분야 정보 알아보려는 의도
-            "후기검증": 0      # 실제 경험자 후기 찾는 의도
+            "정보탐색형": 0,    # Informational: 지식, 방법론, 개념 학습
+            "상업검토형": 0,    # Commercial: 비교, 선택, 가격 검토
+            "행동준비형": 0,    # Transactional: 등록, 구매, 신청 준비
+            "신뢰검증형": 0     # Review: 후기, 경험, 평가 확인
         }
         
-        # 2. 키워드 패턴 분석 (가중치 높음)
+        # 3. 키워드 패턴 분석 (가중치 5점)
         keyword_lower = keyword.lower()
         
-        # 지역명 + 학원명 패턴 → 비교선택 의도 강함
-        location_patterns = ['서울', '부산', '대구', '인천', '광주', '대전', '울산', '세종', '경기', '강원', 
-                           '충북', '충남', '전북', '전남', '경북', '경남', '제주', '목동', '강남', '노원']
-        academy_patterns = ['학원', '스쿨', '아카데미', '센터', '클래스', '교육원']
+        # 정보탐색형 패턴
+        info_patterns = ['방법', '어떻게', '하는법', '팁', '가이드', '설명', '알아보기', '이해하기', '공부', '학습']
+        if any(word in keyword_lower for word in info_patterns):
+            intent_scores["정보탐색형"] += 5
+        
+        # 상업검토형 패턴 
+        commercial_patterns = ['추천', '비교', '순위', '베스트', '좋은', '유명한', '잘하는', '선택', '결정']
+        if any(word in keyword_lower for word in commercial_patterns):
+            intent_scores["상업검토형"] += 5
+        
+        # 행동준비형 패턴
+        action_patterns = ['등록', '상담', '신청', '수강', '문의', '방문', '예약', '체험', '구매']
+        if any(word in keyword_lower for word in action_patterns):
+            intent_scores["행동준비형"] += 5
+        
+        # 신뢰검증형 패턴
+        review_patterns = ['후기', '리뷰', '평가', '경험', '솔직', '실제', '진짜', '사실']
+        if any(word in keyword_lower for word in review_patterns):
+            intent_scores["신뢰검증형"] += 5
+        
+        # 가격 관련은 상업검토형에 추가
+        price_patterns = ['가격', '비용', '수강료', '얼마', '할인', '무료', '료']
+        if any(word in keyword_lower for word in price_patterns):
+            intent_scores["상업검토형"] += 4
+        
+        # 지역+업체명 패턴은 상업검토형 강화
+        location_patterns = ['서울', '부산', '대구', '인천', '광주', '대전', '울산', '강남', '목동', '노원', '분당']
+        business_patterns = ['학원', '스쿨', '아카데미', '센터', '클래스', '교육원', '연구소']
         
         has_location = any(loc in keyword_lower for loc in location_patterns)
-        has_academy = any(acad in keyword_lower for acad in academy_patterns)
+        has_business = any(biz in keyword_lower for biz in business_patterns)
         
-        if has_location and has_academy:
-            intent_scores["비교선택"] += 5
-            intent_scores["등록상담"] += 3
+        if has_location and has_business:
+            intent_scores["상업검토형"] += 6  # 최고 가중치
+            intent_scores["행동준비형"] += 3
         
-        # 특정 키워드 패턴별 의도 분석
-        if any(word in keyword_lower for word in ['추천', '순위', '베스트', '좋은', '유명한', '잘하는']):
-            intent_scores["비교선택"] += 4
-        if any(word in keyword_lower for word in ['후기', '리뷰', '평가', '경험', '솔직', '실제']):
-            intent_scores["후기검증"] += 4
-        if any(word in keyword_lower for word in ['상담', '등록', '수강', '신청', '문의', '방문']):
-            intent_scores["등록상담"] += 4
-        if any(word in keyword_lower for word in ['방법', '어떻게', '팁', '노하우', '비법', '효과']):
-            intent_scores["정보수집"] += 4
-        if any(word in keyword_lower for word in ['가격', '비용', '수강료', '얼마', '할인']):
-            intent_scores["비교선택"] += 3
-        
-        # 3. 콘텐츠 기반 의도 분석
-        # 비교선택 관련 단어들
-        comparison_words = ['선택', '비교', '추천', '결정', '고민', '장단점', '차이', '특징', '장점', '단점']
-        enrollment_words = ['등록', '상담', '신청', '수강', '방문', '연락', '문의', '전화', '예약', '체험']
-        info_words = ['정보', '알아보기', '이해', '학습', '공부', '지식', '원리', '개념', '설명']
+        # 4. 콘텐츠 기반 의도 분석 (TF-IDF 유사 방식)
+        # 정보탐색형 단어들
+        info_words = ['정보', '지식', '이해', '학습', '공부', '방법', '원리', '개념', '설명', '기초']
+        commercial_words = ['선택', '비교', '추천', '결정', '고민', '장단점', '차이', '특징', '장점', '단점']
+        action_words = ['등록', '상담', '신청', '수강', '방문', '연락', '문의', '전화', '예약', '체험']
         review_words = ['후기', '리뷰', '경험', '솔직', '실제', '진짜', '사실', '평가', '만족', '불만']
         
-        for word in comparison_words:
-            intent_scores["비교선택"] += content_sample.count(word) * 0.2
-        for word in enrollment_words:
-            intent_scores["등록상담"] += content_sample.count(word) * 0.2
+        # 콘텐츠 내 키워드 빈도 기반 점수 (lablog morpheme 방식)
         for word in info_words:
-            intent_scores["정보수집"] += content_sample.count(word) * 0.2
+            intent_scores["정보탐색형"] += content_sample.count(word) * 0.3
+        for word in commercial_words:
+            intent_scores["상업검토형"] += content_sample.count(word) * 0.3
+        for word in action_words:
+            intent_scores["행동준비형"] += content_sample.count(word) * 0.3
         for word in review_words:
-            intent_scores["후기검증"] += content_sample.count(word) * 0.2
+            intent_scores["신뢰검증형"] += content_sample.count(word) * 0.3
         
-        # 4. 최고 점수 의도 결정
+        # 5. 최고 점수 의도 결정 및 신뢰도 계산
         primary_intent = max(intent_scores, key=intent_scores.get)
         primary_score = intent_scores[primary_intent]
+        total_score = sum(intent_scores.values())
+        confidence = int((primary_score / max(total_score, 1)) * 100)
         
-        # 5. 구체적이고 실용적인 검색의도 설명 생성
-        if primary_intent == "비교선택":
-            if has_location:
-                location = next((loc for loc in location_patterns if loc in keyword_lower), "해당 지역")
-                analysis = f"🎯 **학원 선택 단계**: {location}에서 {keyword} 관련 학원들을 비교하여 자신에게 맞는 곳을 선택하려고 합니다. 커리큘럼, 강사진, 위치, 가격 등을 종합적으로 검토하고 있습니다."
+        # 6. 구체적이고 전문적인 검색의도 분석 생성 (글쓰기 가이드 기반)
+        if primary_intent == "정보탐색형":
+            if any(word in keyword_lower for word in ['방법', '하는법', '팁']):
+                analysis = f"📚 **정보 학습 니즈** ({confidence}% 신뢰도)\n'{keyword}' 관련 실용적인 방법론과 노하우를 체계적으로 학습하려는 의도입니다. 기본 개념부터 실전 적용까지 단계별 정보를 원하고 있습니다."
             else:
-                analysis = f"🎯 **서비스 비교 단계**: {keyword} 관련 여러 옵션을 비교하여 최적의 선택을 하려고 합니다. 특징, 장단점, 가격대를 면밀히 검토하고 있습니다."
+                analysis = f"📚 **기초 지식 탐색** ({confidence}% 신뢰도)\n'{keyword}' 분야에 대한 기초 지식과 전반적인 이해를 높이려는 의도입니다. 개념 정리와 원리 파악에 중점을 두고 있습니다."
         
-        elif primary_intent == "등록상담":
-            analysis = f"📞 **실행 준비 단계**: {keyword}에 대해 구체적인 행동을 준비 중입니다. 상담 받기, 등록하기, 체험해보기 등 실제 서비스 이용을 고려하고 있습니다."
+        elif primary_intent == "상업검토형":
+            if has_location and has_business:
+                location = next((loc for loc in location_patterns if loc in keyword_lower), "해당 지역")
+                analysis = f"🎯 **업체 선택 검토** ({confidence}% 신뢰도)\n{location}에서 '{keyword}' 관련 서비스를 비교 검토하는 단계입니다. 가격, 품질, 위치, 후기 등을 종합적으로 평가하여 최적의 선택을 준비하고 있습니다."
+            else:
+                analysis = f"🎯 **옵션 비교 분석** ({confidence}% 신뢰도)\n'{keyword}' 관련 여러 대안을 비교하며 의사결정을 준비하는 단계입니다. 각 옵션의 장단점과 특징을 면밀히 검토하고 있습니다."
         
-        elif primary_intent == "후기검증":
-            analysis = f"🔍 **신뢰성 검증 단계**: {keyword}에 대한 실제 이용자들의 생생한 경험담을 찾고 있습니다. 광고가 아닌 진짜 후기를 통해 객관적 판단을 하려고 합니다."
+        elif primary_intent == "행동준비형":
+            analysis = f"📞 **실행 의사 확정** ({confidence}% 신뢰도)\n'{keyword}'에 대한 구체적인 행동을 준비하는 단계입니다. 상담, 등록, 신청 등 실제 서비스 이용을 적극적으로 고려하고 있습니다."
         
-        else:  # 정보수집
-            analysis = f"📚 **기초 학습 단계**: {keyword}에 대한 기본적인 정보와 지식을 쌓으려고 합니다. 개념, 방법론, 효과 등에 대해 알아보는 단계입니다."
+        else:  # 신뢰검증형
+            analysis = f"🔍 **신뢰성 검증 단계** ({confidence}% 신뢰도)\n'{keyword}'에 대한 실제 이용자들의 경험담과 솔직한 평가를 찾고 있습니다. 광고성 정보가 아닌 객관적 후기를 통해 신뢰성을 검증하려는 의도입니다."
         
-        # 6. 2차 의도가 강한 경우 추가 설명
+        # 7. 2차 의도 분석 (복합 니즈 파악)
         sorted_intents = sorted(intent_scores.items(), key=lambda x: x[1], reverse=True)
         if len(sorted_intents) > 1:
             secondary_intent = sorted_intents[1][0]
             secondary_score = sorted_intents[1][1]
             
-            if secondary_score > primary_score * 0.6:  # 2차 의도도 상당히 강한 경우
-                secondary_descriptions = {
-                    "비교선택": "여러 옵션 비교",
-                    "등록상담": "실제 행동 준비",
-                    "후기검증": "경험자 후기 검토",
-                    "정보수집": "기초 정보 학습"
+            if secondary_score > primary_score * 0.5:  # 2차 의도도 상당한 경우
+                secondary_names = {
+                    "정보탐색형": "기초 학습",
+                    "상업검토형": "비교 검토", 
+                    "행동준비형": "실행 준비",
+                    "신뢰검증형": "신뢰 검증"
                 }
-                analysis += f" 동시에 {secondary_descriptions[secondary_intent]} 니즈도 보입니다."
+                secondary_confidence = int((secondary_score / max(total_score, 1)) * 100)
+                analysis += f"\n\n**복합 니즈**: {secondary_names[secondary_intent]} 니즈도 {secondary_confidence}% 감지되어 다각적 접근이 필요합니다."
+        
+        # 8. 콘텐츠 전략 제안 (전문 글쓰기 가이드 반영)
+        if primary_intent == "정보탐색형":
+            analysis += f"\n\n**콘텐츠 전략**: 체계적인 설명글, 단계별 가이드, 실전 팁 중심의 교육성 콘텐츠가 효과적입니다."
+        elif primary_intent == "상업검토형":
+            analysis += f"\n\n**콘텐츠 전략**: 비교표, 장단점 분석, 선택 기준 제시, 객관적 평가 자료가 필요합니다."
+        elif primary_intent == "행동준비형":
+            analysis += f"\n\n**콘텐츠 전략**: 상담 절차, 등록 방법, 문의처 안내, 체험 기회 제공이 핵심입니다."
+        else:  # 신뢰검증형
+            analysis += f"\n\n**콘텐츠 전략**: 실제 후기, 사례 연구, 전후 비교, 솔직한 경험담이 중요합니다."
         
         return analysis
         
     except Exception as e:
-        return f"🔍 {keyword} 관련 정보를 종합적으로 탐색하려는 의도가 감지됩니다."
+        return f"🔍 '{keyword}' 관련 정보를 종합 분석하는 검색 의도가 감지됩니다. (분석 오류 발생)"
 
 def analyze_morpheme_pairs(content, main_keyword):
     """네이버 방식 형태소 분석 및 Co-occurrence 네트워크"""
@@ -671,23 +703,311 @@ def analyze_morpheme_pairs(content, main_keyword):
         return []
 
 def classify_keyword_category(word):
-    """키워드 카테고리 분류"""
+    """키워드 카테고리 분류 (lablog.co.kr 방식 확장)"""
     categories = {
-        'business': ['사업', '창업', '운영', '수익', '투자', '자본', '경영', '매출', '법인', '등록'],
-        'education': ['학원', '수업', '강의', '교육', '학습', '과외', '선생', '강사', '교사', '스쿨'],
-        'emotion': ['불안', '걱정', '두려', '자신', '확신', '만족', '기대', '희망', '감정'],
-        'action': ['방법', '연습', '훈련', '실습', '체험', '도전', '시작', '준비', '계획'],
-        'result': ['효과', '결과', '성과', '향상', '개선', '발전', '성공', '합격', '달성'],
-        'feature': ['특징', '장점', '단점', '차이', '비교', '선택', '추천', '후기', '평가'],
-        'location': ['서울', '호치민', '베트남', '국내', '해외', '현지', '지역', '위치', '주소'],
-        'finance': ['가격', '비용', '할인', '무료', '달러', '수수료', '주식', '주가', '금리']
+        'education': ['학원', '수업', '강의', '교육', '학습', '과외', '선생', '강사', '교사', '스쿨', '아카데미', '센터', '클래스'],
+        'emotion': ['불안', '걱정', '두려', '자신', '확신', '만족', '기대', '희망', '감정', '스트레스', '긴장', '자존감'],
+        'action': ['방법', '연습', '훈련', '실습', '체험', '도전', '시작', '준비', '계획', '연습', '실전', '적용'],
+        'result': ['효과', '결과', '성과', '향상', '개선', '발전', '성공', '합격', '달성', '변화', '극복', '회복'],
+        'feature': ['특징', '장점', '단점', '차이', '비교', '선택', '추천', '후기', '평가', '분석', '검토', '판단'],
+        'business': ['사업', '창업', '운영', '수익', '투자', '자본', '경영', '매출', '법인', '등록', '상담', '문의'],
+        'location': ['서울', '강남', '목동', '노원', '부산', '대구', '인천', '지역', '위치', '주소', '현지', '국내'],
+        'finance': ['가격', '비용', '할인', '무료', '달러', '수수료', '주식', '주가', '금리', '수강료', '료']
     }
     
+    # 더 정교한 매칭
     for category, keywords in categories.items():
-        if any(keyword in word for keyword in keywords):
-            return category
+        for keyword in keywords:
+            if keyword in word or word in keyword:
+                return category
     
     return 'general'
+
+def advanced_morpheme_analysis_lablog(content, main_keyword=""):
+    """lablog.co.kr morphemeDiagnose API 완전 재현 방식"""
+    try:
+        # 1. 콘텐츠 전처리
+        cleaned_content = clean_html_tags(content)
+        if len(cleaned_content) < 100:
+            return {'morpheme_pairs': [], 'category_analysis': {}, 'total_analysis': {}}
+        
+        # 2. 문장 분할 및 키워드 추출
+        sentences = re.split(r'[.!?]\s*', cleaned_content)
+        valid_sentences = [s for s in sentences if len(s.strip()) >= 15]
+        
+        # 3. 키워드 위치 및 문맥 매핑
+        keyword_contexts = {}
+        word_frequencies = Counter()
+        
+        for i, sentence in enumerate(valid_sentences):
+            words = extract_keywords(sentence)
+            filtered_words = [w for w in words if len(w) >= 2 and w not in ['이것', '그것', '저것']]
+            
+            for word in filtered_words:
+                if word not in keyword_contexts:
+                    keyword_contexts[word] = {
+                        'sentences': [],
+                        'contexts': [],
+                        'positions': []
+                    }
+                
+                keyword_contexts[word]['sentences'].append(i)
+                keyword_contexts[word]['contexts'].append(sentence[:80])
+                keyword_contexts[word]['positions'].append(sentence.find(word))
+                word_frequencies[word] += 1
+        
+        # 4. lablog 방식: 키워드 쌍 생성 (keyword1/keyword2 구조)
+        morpheme_pairs = []
+        processed_pairs = set()
+        
+        # 주요 키워드 (높은 빈도) 우선
+        top_words = [word for word, freq in word_frequencies.most_common(25) if freq >= 2]
+        
+        for i, word1 in enumerate(top_words):
+            word1_sentences = set(keyword_contexts[word1]['sentences'])
+            
+            for word2 in top_words[i+1:]:
+                if word1 == word2:
+                    continue
+                
+                word2_sentences = set(keyword_contexts[word2]['sentences'])
+                
+                # 공출현 문장 계산
+                co_occurrence_sentences = word1_sentences.intersection(word2_sentences)
+                co_occurrence_count = len(co_occurrence_sentences)
+                
+                if co_occurrence_count >= 1:  # 최소 1개 문장에서 공출현
+                    pair_key = tuple(sorted([word1, word2]))
+                    if pair_key not in processed_pairs:
+                        processed_pairs.add(pair_key)
+                        
+                        # lablog 방식 유사도 계산
+                        jaccard_similarity = co_occurrence_count / len(word1_sentences.union(word2_sentences))
+                        semantic_score = jaccard_similarity * 100
+                        
+                        # 카테고리 분류
+                        category1 = classify_keyword_category(word1)
+                        category2 = classify_keyword_category(word2)
+                        
+                        morpheme_pairs.append({
+                            'keyword1': word1,
+                            'keyword2': word2,
+                            'cnt1': word_frequencies[word1],
+                            'cnt2': word_frequencies[word2],
+                            'co_occurrence': co_occurrence_count,
+                            'semantic_score': round(semantic_score, 2),
+                            'category1': category1,
+                            'category2': category2,
+                            'jaccard_similarity': round(jaccard_similarity, 4)
+                        })
+        
+        # 5. 점수별 정렬 (co_occurrence → semantic_score)
+        morpheme_pairs.sort(key=lambda x: (x['co_occurrence'], x['semantic_score']), reverse=True)
+        
+        # 6. 카테고리별 분석
+        category_stats = {}
+        for pair in morpheme_pairs:
+            for cat_key in ['category1', 'category2']:
+                category = pair[cat_key]
+                if category not in category_stats:
+                    category_stats[category] = {'count': 0, 'total_score': 0}
+                category_stats[category]['count'] += 1
+                category_stats[category]['total_score'] += pair['semantic_score']
+        
+        # 카테고리별 평균 점수 계산
+        for category in category_stats:
+            if category_stats[category]['count'] > 0:
+                avg_score = category_stats[category]['total_score'] / category_stats[category]['count']
+                category_stats[category]['avg_score'] = round(avg_score, 2)
+                
+                # 백분율 계산
+                total_pairs = len(morpheme_pairs) * 2  # 각 쌍이 2개 카테고리 가짐
+                percentage = (category_stats[category]['count'] / total_pairs) * 100
+                category_stats[category]['percentage'] = round(percentage, 1)
+        
+        # 7. 전체 분석 통계
+        total_analysis = {
+            'total_sentences': len(valid_sentences),
+            'unique_keywords': len(keyword_contexts),
+            'morpheme_pairs_count': len(morpheme_pairs),
+            'avg_semantic_score': round(
+                sum(pair['semantic_score'] for pair in morpheme_pairs) / len(morpheme_pairs)
+                if morpheme_pairs else 0, 2
+            )
+        }
+        
+        return {
+            'morpheme_pairs': morpheme_pairs[:20],  # 상위 20개
+            'category_analysis': category_stats,
+            'total_analysis': total_analysis,
+            'keyword_contexts': {k: v for k, v in list(keyword_contexts.items())[:10]}  # 상위 10개만
+        }
+        
+    except Exception as e:
+        print(f"고급 형태소 분석 오류: {e}", file=sys.stderr)
+        return {'morpheme_pairs': [], 'category_analysis': {}, 'total_analysis': {}}
+
+def analyze_keyword_with_correct_order(keyword):
+    """키워드 분석 메인 함수 - lablog 방법론 통합"""
+    try:
+        print(f"키워드 분석 시작: {keyword}", file=sys.stderr)
+        
+        # 1. 네이버 검색으로 블로그 링크 수집
+        search_url = f"https://search.naver.com/search.naver?where=blog&query={urllib.parse.quote(keyword)}"
+        print(f"네이버 검색 URL: {search_url}", file=sys.stderr)
+        
+        response = requests.get(search_url, headers={'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'})
+        if response.status_code != 200:
+            return create_empty_result(keyword)
+        
+        soup = BeautifulSoup(response.content, 'html.parser', from_encoding='utf-8')
+        
+        # 2. li.bx 항목들을 순서대로 수집
+        li_items = soup.find_all('li', class_='bx')
+        print(f"총 {len(li_items)}개 li.bx 항목 발견", file=sys.stderr)
+        
+        if not li_items:
+            return create_empty_result(keyword)
+        
+        # 3. 순서대로 블로그 추출 시도
+        blog_data = []
+        all_content = ""
+        
+        for i, li_item in enumerate(li_items[:10], 1):  # 상위 10개만 처리
+            try:
+                blog_info = extract_blog_from_li_item(li_item, i)
+                if blog_info:
+                    # 블로그 내용 수집
+                    content = scrape_blog_content_simple(blog_info['url'])
+                    
+                    if content and len(content) > 100:
+                        blog_info['content'] = content[:1000]  # 미리보기용
+                        blog_data.append(blog_info)
+                        all_content += content + "\n\n"
+                        print(f"블로그 {i} 내용 수집 완료 ({len(content)}자)", file=sys.stderr)
+                    else:
+                        print(f"블로그 {i} 내용 수집 실패", file=sys.stderr)
+                        
+            except Exception as e:
+                print(f"블로그 {i} 처리 중 오류: {e}", file=sys.stderr)
+                continue
+        
+        print(f"총 {len(blog_data)}개 블로그에서 내용 수집 완료", file=sys.stderr)
+        
+        if not all_content:
+            return create_empty_result(keyword)
+        
+        # 4. lablog 방식 형태소 분석 (새로운 고급 분석)
+        advanced_analysis = advanced_morpheme_analysis_lablog(all_content, keyword)
+        
+        # 5. 기존 형태소 분석 (백업용)
+        basic_morpheme_pairs = analyze_morpheme_pairs_advanced(all_content, keyword)
+        
+        # 6. 단어 빈도 분석
+        word_frequency = analyze_word_frequency(all_content)
+        
+        # 7. 검색의도 분석 (새로운 정교한 분석)
+        search_intent = analyze_search_intent_advanced(keyword, all_content)
+        
+        # 8. 결과 통합
+        result = {
+            "keyword": keyword,
+            "blogs_found": len(li_items),
+            "blogs_extracted": len(blog_data),
+            "word_frequency": word_frequency,
+            "search_intent": search_intent,
+            
+            # lablog 방식 고급 형태소 분석 결과
+            "advanced_morpheme_analysis": advanced_analysis,
+            
+            # 기존 형태소 분석 (호환성 유지)
+            "morpheme_pairs": basic_morpheme_pairs,
+            
+            "blog_contents": blog_data,
+            "total_words": len(all_content.split()) if all_content else 0,
+            "analysis_method": "lablog_enhanced"
+        }
+        
+        print(f"분석 완료: {len(blog_data)}개 블로그, {len(word_frequency)}개 키워드, {len(advanced_analysis.get('morpheme_pairs', []))}개 형태소 쌍", file=sys.stderr)
+        return result
+        
+    except Exception as e:
+        print(f"키워드 분석 중 오류 발생: {str(e)}", file=sys.stderr)
+        import traceback
+        traceback.print_exc()
+        return create_empty_result(keyword)
+
+def analyze_search_intent_advanced(keyword, content):
+    """검색의도 분석 (네이버 방식 4가지 분류)"""
+    try:
+        # Informational: 정보성 (학습, 방법, 원리)
+        informational_indicators = ['방법', '원리', '이유', '차이점', '뭔가', '무엇', '어떻게', '왜']
+        
+        # Transactional: 거래성 (구매, 주문, 신청)
+        transactional_indicators = ['구매', '주문', '신청', '예약', '등록', '가격', '비용', '할인']
+        
+        # Commercial: 상업성 (추천, 비교, 후기)
+        commercial_indicators = ['추천', '비교', '후기', '리뷰', '평점', '평가', '순위', '베스트']
+        
+        # Navigational: 네비게이션성 (특정 사이트, 브랜드)
+        navigational_indicators = ['홈페이지', '사이트', '공식', '브랜드', '회사', '학원', '센터']
+        
+        keyword_lower = keyword.lower()
+        content_lower = content.lower()[:2000]  # 처음 2000자만 분석
+        
+        # 각 의도별 점수 계산
+        scores = {
+            'informational': 0,
+            'transactional': 0, 
+            'commercial': 0,
+            'navigational': 0
+        }
+        
+        # 키워드 자체에서 의도 파악
+        for indicator in informational_indicators:
+            if indicator in keyword_lower:
+                scores['informational'] += 3
+        for indicator in transactional_indicators:
+            if indicator in keyword_lower:
+                scores['transactional'] += 3
+        for indicator in commercial_indicators:
+            if indicator in keyword_lower:
+                scores['commercial'] += 3
+        for indicator in navigational_indicators:
+            if indicator in keyword_lower:
+                scores['navigational'] += 3
+        
+        # 내용에서 의도 파악
+        for indicator in informational_indicators:
+            scores['informational'] += content_lower.count(indicator)
+        for indicator in transactional_indicators:
+            scores['transactional'] += content_lower.count(indicator)
+        for indicator in commercial_indicators:
+            scores['commercial'] += content_lower.count(indicator)
+        for indicator in navigational_indicators:
+            scores['navigational'] += content_lower.count(indicator)
+        
+        # 가장 높은 점수의 의도 선택
+        max_intent = max(scores, key=scores.get)
+        max_score = scores[max_intent]
+        
+        # 의도별 메시지 생성
+        intent_messages = {
+            'informational': f"'{keyword}'에 대한 정보와 학습 자료를 찾고 있습니다. (정보성 검색)",
+            'transactional': f"'{keyword}' 관련 서비스나 상품을 구매하려고 합니다. (거래성 검색)",
+            'commercial': f"'{keyword}' 관련 상품이나 서비스를 비교 검토하고 있습니다. (상업성 검색)",
+            'navigational': f"'{keyword}' 관련 특정 사이트나 브랜드를 찾고 있습니다. (네비게이션 검색)"
+        }
+        
+        # 점수가 모두 낮으면 기본 메시지
+        if max_score == 0:
+            return f"'{keyword}' 관련 정보를 찾고 있습니다."
+        
+        return intent_messages[max_intent]
+        
+    except Exception as e:
+        print(f"검색의도 분석 오류: {e}", file=sys.stderr)
+        return f"'{keyword}' 관련 정보를 찾고 있습니다."
 
 def create_empty_result(keyword):
     """빈 결과 생성"""

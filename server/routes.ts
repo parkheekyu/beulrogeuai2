@@ -234,6 +234,78 @@ ${validatedData.businessProfile?.differentiators || '차별화된 방법'}으로
     }
   });
 
+  // Keyword analysis endpoint with enhanced morpheme analysis
+  app.post("/api/analyze-keyword", async (req, res) => {
+    try {
+      const { keyword } = req.body;
+      
+      if (!keyword || typeof keyword !== 'string' || keyword.trim().length === 0) {
+        return res.status(400).json({ message: "키워드를 입력해주세요" });
+      }
+
+      const { spawn } = await import('child_process');
+      
+      const pythonProcess = spawn('python3', [
+        'server/scripts/order_fixed_analyzer.py',
+        keyword.trim()
+      ]);
+
+      let dataBuffer = '';
+      let errorBuffer = '';
+
+      pythonProcess.stdout.on('data', (data) => {
+        dataBuffer += data.toString();
+      });
+
+      pythonProcess.stderr.on('data', (data) => {
+        errorBuffer += data.toString();
+        console.error('Python script stderr:', data.toString());
+      });
+
+      pythonProcess.on('close', (code) => {
+        if (code !== 0) {
+          console.error('Python script exited with code:', code);
+          console.error('Error output:', errorBuffer);
+          return res.status(500).json({ 
+            keyword,
+            error: "키워드 분석 중 오류가 발생했습니다",
+            details: errorBuffer
+          });
+        }
+
+        try {
+          const analysisResult = JSON.parse(dataBuffer);
+          res.json(analysisResult);
+        } catch (parseError) {
+          console.error('JSON parsing error:', parseError);
+          console.error('Raw output:', dataBuffer);
+          res.status(500).json({ 
+            keyword,
+            error: "분석 결과 파싱 중 오류가 발생했습니다"
+          });
+        }
+      });
+
+      // Handle timeout (30 seconds)
+      setTimeout(() => {
+        if (!pythonProcess.killed) {
+          pythonProcess.kill();
+          res.status(500).json({ 
+            keyword,
+            error: "분석 시간이 초과되었습니다" 
+          });
+        }
+      }, 30000);
+
+    } catch (error) {
+      console.error('Keyword analysis error:', error);
+      res.status(500).json({ 
+        keyword: req.body.keyword || '',
+        error: error instanceof Error ? error.message : "키워드 분석 중 오류가 발생했습니다" 
+      });
+    }
+  });
+
   // Content extraction endpoint
   app.post("/api/content/extract", async (req, res) => {
     try {
