@@ -85,13 +85,11 @@ def analyze_keyword_hybrid(keyword):
         return create_empty_result(keyword)
 
 def get_top_3_blog_urls(keyword):
-    """웹 스크래핑으로 상위 3개 블로그 URL과 제목 확보 - 개선된 다중 전략"""
+    """웹 스크래핑으로 상위 3개 블로그 URL과 제목 확보 - 순서 정확성 우선"""
     
-    # 다중 검색 전략 (lablog 방식 참고)
+    # 순서 정확성을 위해 하나의 검색만 사용 (네이버 검색 결과 순서 유지)
     search_strategies = [
-        (f'"{keyword}"', "정확한 매칭"),
-        (keyword, "일반 검색"),
-        (keyword.replace(' ', '+'), "플러스 연결 검색")
+        (keyword, "일반 검색")  # 정확한 매칭보다는 일반 검색이 실제 순서와 더 일치
     ]
     
     headers = {
@@ -121,14 +119,22 @@ def get_top_3_blog_urls(keyword):
             # 순서를 유지하면서 블로그 링크 찾기
             found_in_this_strategy = []
             
-            # 더 정확한 순서 유지를 위해 모든 블로그 링크를 먼저 찾기
-            all_blog_links = soup.find_all('a', href=lambda x: x and 'blog.naver.com' in x)
+            # 실제 네이버 검색 결과 순서를 정확히 유지하기 위한 접근
+            # DOM에서 순차적으로 등장하는 블로그 링크를 순서대로 수집
             
-            for link in all_blog_links:
+            # 모든 블로그 링크를 DOM 순서대로 수집
+            all_links = soup.find_all('a', href=True)
+            
+            for link in all_links:
                 if len(blog_items) + len(found_in_this_strategy) >= 3:
                     break
                     
                 href = link.get('href', '')
+                
+                # 네이버 블로그 링크가 아니면 건너뛰기
+                if 'blog.naver.com' not in href:
+                    continue
+                
                 title = link.get_text(strip=True)
                 
                 # URL을 PostView 형태로 변환
@@ -136,35 +142,24 @@ def get_top_3_blog_urls(keyword):
                 if not postview_url:
                     continue
                 
-                # 제목 품질 검사
-                if (title and len(title) > 5 and 
-                    '더보기' not in title and '...' not in title and
-                    title != '네이버 블로그' and len(title) < 200):
+                # 제목이 실제 블로그 포스트 제목인지 확인 (네이버 UI 요소 제외)
+                if (title and len(title) > 10 and 
+                    title != '네이버 블로그' and len(title) < 200 and
+                    '로그인' not in title and '더보기' not in title and
+                    '블로그' != title and '검색' not in title and
+                    not title.startswith('http') and 
+                    '공감' not in title and '댓글' not in title):
                     
-                    # 키워드 연관성 체크
-                    title_lower = title.lower()
-                    keyword_lower = keyword.lower()
-                    
-                    # 키워드 포함 여부 확인 (더 관대하게)
-                    keyword_words = [w for w in keyword_lower.split() if len(w) > 1]
-                    has_keyword = (
-                        keyword_lower in title_lower or
-                        any(word in title_lower for word in keyword_words) or
-                        # 부분 매칭도 허용
-                        any(word in title_lower for word in keyword_lower if len(word) > 2)
-                    )
-                    
-                    if has_keyword:
-                        # 중복 URL 제거
-                        if not any(item['url'] == postview_url for item in blog_items + found_in_this_strategy):
-                            found_in_this_strategy.append({
-                                'url': postview_url,
-                                'title': clean_title(title),
-                                'rank': len(blog_items) + len(found_in_this_strategy) + 1,
-                                'strategy': strategy_name
-                            })
-                            
-                            print(f"발견: {len(blog_items) + len(found_in_this_strategy)}위 - {title} ({strategy_name})", file=sys.stderr)
+                    # 중복 URL 제거 (같은 URL이면 건너뛰기)
+                    if not any(item['url'] == postview_url for item in blog_items + found_in_this_strategy):
+                        found_in_this_strategy.append({
+                            'url': postview_url,
+                            'title': clean_title(title),
+                            'rank': len(blog_items) + len(found_in_this_strategy) + 1,
+                            'strategy': strategy_name
+                        })
+                        
+                        print(f"발견: {len(blog_items) + len(found_in_this_strategy)}위 - {title} ({strategy_name})", file=sys.stderr)
             
             # 이 전략에서 찾은 블로그들을 전체 목록에 추가
             blog_items.extend(found_in_this_strategy)
