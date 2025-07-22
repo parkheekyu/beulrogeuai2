@@ -44,11 +44,8 @@ def analyze_keyword_with_correct_order(keyword):
                 all_content += " " + clean_content
                 print(f"블로그 {i+1} 추출 완료 (길이: {len(clean_content)}자)", file=sys.stderr)
         
-        # 디테일한 단어 분석
-        detailed_analysis = simple_word_analysis(all_content, keyword)
-        
-        # 기존 형식과 호환되도록 word_frequency 생성
-        word_frequency = detailed_analysis.get('basic_frequency', {}) if isinstance(detailed_analysis, dict) else detailed_analysis
+        # 간단한 단어 분석
+        word_frequency = simple_word_analysis(all_content, keyword)
         
         result = {
             "keyword": keyword,
@@ -57,17 +54,7 @@ def analyze_keyword_with_correct_order(keyword):
             "word_frequency": word_frequency,
             "blog_contents": extracted_blogs,
             "total_words": len(all_content.split()),
-            "analysis_method": "order_priority",
-            # 추가된 디테일 분석 정보
-            "detailed_analysis": {
-                "compound_words": detailed_analysis.get('compound_words', []) if isinstance(detailed_analysis, dict) else [],
-                "keyword_variants": detailed_analysis.get('keyword_variants', []) if isinstance(detailed_analysis, dict) else [],
-                "total_unique_words": detailed_analysis.get('total_unique_words', 0) if isinstance(detailed_analysis, dict) else 0,
-                "total_word_count": detailed_analysis.get('total_word_count', 0) if isinstance(detailed_analysis, dict) else 0,
-                "search_intent": generate_search_intent(keyword, word_frequency),
-                "content_themes": analyze_content_themes(word_frequency, keyword),
-                "keyword_density": calculate_keyword_density(all_content, keyword)
-            }
+            "analysis_method": "order_priority"
         }
         
         print(f"순서 정확성 분석 완료: {len(extracted_blogs)}개 추출", file=sys.stderr)
@@ -80,20 +67,14 @@ def analyze_keyword_with_correct_order(keyword):
 def extract_blogs_in_exact_order(keyword):
     """네이버 검색 결과에서 정확한 순서로 블로그 추출"""
     try:
-        # 네이버 뷰 탭 검색 (블로그 탭 포함)
+        # 네이버 뷰 탭 검색
         quoted_keyword = urllib.parse.quote(keyword)
-        search_url = f"https://search.naver.com/search.naver?where=post&sm=tab_jum&query={quoted_keyword}"
+        search_url = f"https://search.naver.com/search.naver?where=view&sm=tab_jum&query={quoted_keyword}"
         
         headers = {
             'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
             'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8',
-            'Accept-Language': 'ko-KR,ko;q=0.8,en-US;q=0.5,en;q=0.3',
-            'Accept-Encoding': 'gzip, deflate, br',
-            'Connection': 'keep-alive',
-            'Upgrade-Insecure-Requests': '1',
-            'Sec-Fetch-Dest': 'document',
-            'Sec-Fetch-Mode': 'navigate',
-            'Sec-Fetch-Site': 'none'
+            'Accept-Language': 'ko-KR,ko;q=0.8,en-US;q=0.5,en;q=0.3'
         }
         
         print(f"순서 분석용 URL: {search_url}", file=sys.stderr)
@@ -479,168 +460,18 @@ def scrape_blog_content_simple(url):
         return ""
 
 def simple_word_analysis(text, keyword):
-    """디테일한 단어 빈도 분석"""
+    """간단한 단어 빈도 분석"""
     if not text:
         return {}
     
-    # 한글 단어만 추출 (2글자 이상)
+    # 한글 단어만 추출
     words = re.findall(r'[가-힣]{2,}', text)
     
-    # 불용어 제거
-    stopwords = {
-        '입니다', '있습니다', '됩니다', '합니다', '있는', '있을', '있어', '그리고', 
-        '하지만', '그런데', '때문에', '따라서', '하나의', '이런', '저런', '그런',
-        '정말', '매우', '아주', '많은', '적은', '크게', '작게', '높은', '낮은',
-        '대한', '에서', '으로', '에게', '에는', '으며', '이며', '이고', '그리고',
-        '하는', '하며', '하고', '하여', '해서', '해도', '해야', '같은', '다른',
-        '없는', '없어', '없을', '좋은', '나쁜', '제일', '가장', '것이', '것을',
-        '것은', '것도', '것에', '위해', '위한', '위의', '아래', '이상', '이하',
-        '부터', '까지', '동안', '사이', '라고', '이라', '다고', '라는', '라며'
-    }
-    
-    # 불용어 제거된 단어들
-    filtered_words = [word for word in words if word not in stopwords and len(word) >= 2]
-    
     # 빈도 계산
-    word_freq = Counter(filtered_words)
+    word_freq = Counter(words)
     
-    # 키워드 관련 복합어 찾기
-    compound_words = find_compound_words(text, keyword)
-    
-    # 키워드 변형 찾기
-    keyword_variants = find_keyword_variants(text, keyword)
-    
-    # 상위 20개 단어만 반환 (빈도순)
-    top_words = dict(word_freq.most_common(20))
-    
-    # 분석 결과에 추가 정보 포함
-    analysis_result = {
-        'basic_frequency': top_words,
-        'compound_words': compound_words,
-        'keyword_variants': keyword_variants,
-        'total_unique_words': len(word_freq),
-        'total_word_count': sum(word_freq.values())
-    }
-    
-    return analysis_result
-
-def find_compound_words(text, keyword):
-    """키워드와 관련된 복합어 찾기"""
-    if not keyword or not text:
-        return []
-    
-    # 키워드가 포함된 복합어 패턴 찾기
-    pattern = rf'[가-힣]*{re.escape(keyword)}[가-힣]*'
-    compounds = re.findall(pattern, text)
-    
-    # 중복 제거 및 빈도 계산
-    compound_freq = Counter([comp for comp in compounds if len(comp) > len(keyword)])
-    
-    return [{'word': word, 'frequency': freq} for word, freq in compound_freq.most_common(10)]
-
-def find_keyword_variants(text, keyword):
-    """키워드의 다양한 변형 찾기"""
-    if not keyword or not text:
-        return []
-    
-    variants = []
-    
-    # 키워드 앞뒤에 조사가 붙은 형태들
-    patterns = [
-        rf'{re.escape(keyword)}[은은는를을에와과]',
-        rf'{re.escape(keyword)}이[가나다라]',
-        rf'{re.escape(keyword)}[의로부터까지]',
-        rf'[새좋효과적인].*{re.escape(keyword)}'
-    ]
-    
-    for pattern in patterns:
-        matches = re.findall(pattern, text)
-        variants.extend(matches)
-    
-    # 빈도 계산
-    variant_freq = Counter(variants)
-    
-    return [{'variant': var, 'frequency': freq} for var, freq in variant_freq.most_common(5)]
-
-def generate_search_intent(keyword, word_frequency):
-    """검색 의도 분석"""
-    if not word_frequency:
-        return f"{keyword}에 대한 정보 검색"
-    
-    # 상위 5개 단어로 의도 분석
-    top_words = list(word_frequency.keys())[:5]
-    
-    # 의도별 키워드 패턴
-    intent_patterns = {
-        '학습/교육': ['학습', '방법', '교육', '강의', '수업', '공부', '연습', '기초', '입문'],
-        '구매/상업': ['가격', '구매', '판매', '비용', '할인', '추천', '리뷰', '후기', '비교'],
-        '정보/조사': ['정보', '특징', '장점', '단점', '효과', '결과', '원인', '이유'],
-        '창업/사업': ['창업', '사업', '운영', '수익', '투자', '경영', '마케팅', '전략'],
-        '문제해결': ['해결', '방법', '팁', '노하우', '경험', '조치', '대응', '개선']
-    }
-    
-    intent_scores = {}
-    for intent, patterns in intent_patterns.items():
-        score = sum(1 for word in top_words if any(pattern in word for pattern in patterns))
-        if score > 0:
-            intent_scores[intent] = score
-    
-    if intent_scores:
-        dominant_intent = max(intent_scores, key=intent_scores.get)
-        return f"{keyword}에 대한 {dominant_intent} 목적의 검색"
-    else:
-        return f"{keyword}에 대한 일반적인 정보 검색"
-
-def analyze_content_themes(word_frequency, keyword):
-    """콘텐츠 주제 분석"""
-    if not word_frequency:
-        return []
-    
-    # 테마별 키워드 그룹
-    theme_keywords = {
-        '방법론': ['방법', '방식', '기법', '노하우', '팁', '비법', '전략'],
-        '효과/결과': ['효과', '결과', '성과', '변화', '개선', '향상', '발전'],
-        '경험/후기': ['경험', '후기', '리뷰', '사례', '실제', '직접', '체험'],
-        '기초/입문': ['기초', '입문', '초보', '시작', '처음', '쉬운', '간단'],
-        '전문/고급': ['전문', '고급', '심화', '깊이', '전문가', '마스터', '완벽']
-    }
-    
-    themes = []
-    for theme, keywords in theme_keywords.items():
-        theme_score = 0
-        theme_words = []
-        
-        for word, freq in word_frequency.items():
-            if any(kw in word for kw in keywords):
-                theme_score += freq
-                theme_words.append(word)
-        
-        if theme_score > 0:
-            themes.append({
-                'theme': theme,
-                'score': theme_score,
-                'related_words': theme_words[:3]
-            })
-    
-    return sorted(themes, key=lambda x: x['score'], reverse=True)[:5]
-
-def calculate_keyword_density(text, keyword):
-    """키워드 밀도 계산"""
-    if not text or not keyword:
-        return 0.0
-    
-    # 전체 단어 수
-    total_words = len(re.findall(r'[가-힣]+', text))
-    
-    # 키워드 출현 횟수
-    keyword_count = text.count(keyword)
-    
-    # 밀도 계산 (%)
-    if total_words > 0:
-        density = (keyword_count / total_words) * 100
-        return round(density, 2)
-    
-    return 0.0
+    # 상위 20개 단어만 반환
+    return dict(word_freq.most_common(20))
 
 def create_empty_result(keyword):
     """빈 결과 생성"""
