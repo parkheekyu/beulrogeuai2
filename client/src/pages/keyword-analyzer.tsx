@@ -59,15 +59,26 @@ interface AdvancedAnalysis {
   };
 }
 
+interface DetailedAnalysis {
+  compound_words: { word: string; frequency: number }[];
+  keyword_variants: { variant: string; frequency: number }[];
+  total_unique_words: number;
+  total_word_count: number;
+  search_intent: string;
+  content_themes: { theme: string; score: number; related_words: string[] }[];
+  keyword_density: number;
+}
+
 interface AnalysisResult {
   keyword: string;
   blogs_found: number;
   blogs_extracted: number;
-  word_frequency: { word: string; count: number }[];
+  word_frequency: { word: string; count: number }[] | Record<string, number>;
   search_intent?: string;
   total_words: number;
   blog_contents?: BlogContent[];
   advanced_analysis?: AdvancedAnalysis;
+  detailed_analysis?: DetailedAnalysis;
   error?: string;
 }
 
@@ -123,6 +134,16 @@ export default function KeywordAnalyzer() {
     },
     onSuccess: (data: AnalysisResult) => {
       console.log("=== 분석 결과 ===", data);
+      
+      // word_frequency를 객체에서 배열로 변환
+      if (data.word_frequency && !Array.isArray(data.word_frequency)) {
+        const wordFreqArray = Object.entries(data.word_frequency).map(([word, count]) => ({
+          word,
+          count
+        })).sort((a, b) => b.count - a.count);
+        data.word_frequency = wordFreqArray;
+      }
+      
       setAnalysisResult(data);
       
       // 결과를 localStorage에 저장 (칼럼 생성기에서 사용하기 위해)
@@ -331,7 +352,7 @@ export default function KeywordAnalyzer() {
                 )}
 
                 {/* 단어 빈도 분석 */}
-                {analysisResult.word_frequency && analysisResult.word_frequency.length > 0 && (
+                {analysisResult.word_frequency && Array.isArray(analysisResult.word_frequency) && analysisResult.word_frequency.length > 0 && (
                   <Card>
                     <CardHeader>
                       <CardTitle className="flex items-center gap-2">
@@ -377,6 +398,150 @@ export default function KeywordAnalyzer() {
                       </ScrollArea>
                     </CardContent>
                   </Card>
+                )}
+
+                {/* 디테일한 분석 결과 추가 */}
+                {analysisResult.detailed_analysis && (
+                  <>
+                    {/* 키워드 밀도 및 검색 의도 */}
+                    <Card>
+                      <CardHeader>
+                        <CardTitle className="flex items-center gap-2">
+                          <Target className="h-5 w-5" />
+                          키워드 상세 분석
+                        </CardTitle>
+                        <CardDescription>
+                          키워드 밀도, 검색 의도, 복합어 분석 결과입니다
+                        </CardDescription>
+                      </CardHeader>
+                      <CardContent className="space-y-4">
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                          <div className="text-center p-4 bg-blue-50 dark:bg-blue-900/20 rounded-lg">
+                            <div className="text-2xl font-bold text-blue-600">
+                              {analysisResult.detailed_analysis.keyword_density}%
+                            </div>
+                            <div className="text-sm text-gray-600 dark:text-gray-400">키워드 밀도</div>
+                          </div>
+                          <div className="text-center p-4 bg-green-50 dark:bg-green-900/20 rounded-lg">
+                            <div className="text-2xl font-bold text-green-600">
+                              {analysisResult.detailed_analysis.total_unique_words}
+                            </div>
+                            <div className="text-sm text-gray-600 dark:text-gray-400">고유 단어 수</div>
+                          </div>
+                          <div className="text-center p-4 bg-purple-50 dark:bg-purple-900/20 rounded-lg">
+                            <div className="text-2xl font-bold text-purple-600">
+                              {analysisResult.detailed_analysis.total_word_count}
+                            </div>
+                            <div className="text-sm text-gray-600 dark:text-gray-400">전체 단어 수</div>
+                          </div>
+                        </div>
+                        
+                        {/* 검색 의도 */}
+                        <div className="bg-gray-50 dark:bg-gray-800 p-4 rounded-lg">
+                          <h4 className="font-semibold text-gray-900 dark:text-white mb-2">검색 의도 분석</h4>
+                          <p className="text-gray-700 dark:text-gray-300">
+                            {analysisResult.detailed_analysis.search_intent}
+                          </p>
+                        </div>
+                      </CardContent>
+                    </Card>
+
+                    {/* 복합어 분석 */}
+                    {analysisResult.detailed_analysis.compound_words && analysisResult.detailed_analysis.compound_words.length > 0 && (
+                      <Card>
+                        <CardHeader>
+                          <CardTitle className="flex items-center gap-2">
+                            <Network className="h-5 w-5" />
+                            복합어 분석
+                          </CardTitle>
+                          <CardDescription>
+                            키워드가 포함된 복합어들을 빈도순으로 분석했습니다
+                          </CardDescription>
+                        </CardHeader>
+                        <CardContent>
+                          <div className="space-y-3">
+                            {analysisResult.detailed_analysis.compound_words.map((compound, index) => (
+                              <div key={index} className="flex items-center justify-between p-3 bg-gradient-to-r from-white to-gray-50 dark:from-gray-800 dark:to-gray-700 rounded-lg border">
+                                <span className="font-medium text-gray-900 dark:text-white">
+                                  {compound.word}
+                                </span>
+                                <Badge variant="outline" className="bg-white dark:bg-gray-800">
+                                  {compound.frequency}회
+                                </Badge>
+                              </div>
+                            ))}
+                          </div>
+                        </CardContent>
+                      </Card>
+                    )}
+
+                    {/* 키워드 변형 분석 */}
+                    {analysisResult.detailed_analysis.keyword_variants && analysisResult.detailed_analysis.keyword_variants.length > 0 && (
+                      <Card>
+                        <CardHeader>
+                          <CardTitle className="flex items-center gap-2">
+                            <Tags className="h-5 w-5" />
+                            키워드 변형 분석
+                          </CardTitle>
+                          <CardDescription>
+                            키워드의 다양한 변형들을 찾아 분석했습니다
+                          </CardDescription>
+                        </CardHeader>
+                        <CardContent>
+                          <div className="space-y-3">
+                            {analysisResult.detailed_analysis.keyword_variants.map((variant, index) => (
+                              <div key={index} className="flex items-center justify-between p-3 bg-gradient-to-r from-white to-gray-50 dark:from-gray-800 dark:to-gray-700 rounded-lg border">
+                                <span className="font-medium text-gray-900 dark:text-white">
+                                  {variant.variant}
+                                </span>
+                                <Badge variant="outline" className="bg-white dark:bg-gray-800">
+                                  {variant.frequency}회
+                                </Badge>
+                              </div>
+                            ))}
+                          </div>
+                        </CardContent>
+                      </Card>
+                    )}
+
+                    {/* 콘텐츠 테마 분석 */}
+                    {analysisResult.detailed_analysis.content_themes && analysisResult.detailed_analysis.content_themes.length > 0 && (
+                      <Card>
+                        <CardHeader>
+                          <CardTitle className="flex items-center gap-2">
+                            <Brain className="h-5 w-5" />
+                            콘텐츠 테마 분석
+                          </CardTitle>
+                          <CardDescription>
+                            블로그 콘텐츠에서 발견된 주요 테마들을 분석했습니다
+                          </CardDescription>
+                        </CardHeader>
+                        <CardContent>
+                          <div className="space-y-4">
+                            {analysisResult.detailed_analysis.content_themes.map((theme, index) => (
+                              <div key={index} className="border rounded-lg p-4">
+                                <div className="flex items-center justify-between mb-2">
+                                  <h4 className="font-semibold text-gray-900 dark:text-white">
+                                    {theme.theme}
+                                  </h4>
+                                  <Badge variant="secondary">
+                                    점수: {theme.score}
+                                  </Badge>
+                                </div>
+                                <div className="flex flex-wrap gap-2">
+                                  {theme.related_words.map((word, wordIndex) => (
+                                    <Badge key={wordIndex} variant="outline" className="text-xs">
+                                      {word}
+                                    </Badge>
+                                  ))}
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        </CardContent>
+                      </Card>
+                    )}
+                  </>
                 )}
               </TabsContent>
 
