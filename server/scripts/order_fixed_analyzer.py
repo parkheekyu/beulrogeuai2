@@ -18,7 +18,7 @@ def analyze_keyword_with_correct_order(keyword):
         # 네이버 뷰 탭에서 정확한 순서로 블로그 추출
         ordered_blogs = extract_blogs_in_exact_order(keyword)
         
-        if len(ordered_blogs) < 3:
+        if len(ordered_blogs) < 2:  # 2개 이상이면 진행
             print(f"순서 정확성 분석 실패: {len(ordered_blogs)}개만 발견", file=sys.stderr)
             return create_empty_result(keyword)
         
@@ -26,7 +26,7 @@ def analyze_keyword_with_correct_order(keyword):
         extracted_blogs = []
         all_content = ""
         
-        for i, blog_info in enumerate(ordered_blogs[:3]):
+        for i, blog_info in enumerate(ordered_blogs):
             print(f"블로그 {i+1} 본문 추출 중...", file=sys.stderr)
             
             content = scrape_blog_content_simple(blog_info['url'])
@@ -229,28 +229,69 @@ def extract_blog_info_from_dict(item):
         return None
 
 def extract_blog_from_item(item, rank):
-    """DOM 요소에서 블로그 정보 추출"""
+    """DOM 요소에서 블로그 정보 추출 - 개선된 버전"""
     try:
-        # 블로그 링크 찾기
-        blog_links = item.find_all('a', href=lambda x: x and 'blog.naver.com' in x)
+        # 모든 링크를 찾아서 블로그 링크 식별
+        all_links = item.find_all('a', href=True)
         
-        for link in blog_links:
+        for link in all_links:
             href = link.get('href', '')
-            title = link.get_text(strip=True)
+            
+            # 네이버 블로그 링크인지 확인
+            if 'blog.naver.com' not in href:
+                continue
+            
+            # 제목 추출 - 여러 방법 시도
+            title = ""
+            
+            # 방법 1: 링크 자체의 텍스트
+            link_text = link.get_text(strip=True)
+            if link_text and len(link_text) > 10 and is_valid_title(link_text):
+                title = link_text
+            
+            # 방법 2: 부모 요소에서 제목 클래스 찾기
+            if not title:
+                parent = link.parent
+                if parent:
+                    title_candidates = [
+                        parent.select_one('.total_tit'),
+                        parent.select_one('.api_txt_lines'),
+                        parent.select_one('.title_link'),
+                        parent.select_one('dt a'),
+                        parent.select_one('h3'),
+                    ]
+                    
+                    for candidate in title_candidates:
+                        if candidate:
+                            candidate_text = candidate.get_text(strip=True)
+                            if candidate_text and len(candidate_text) > 10 and is_valid_title(candidate_text):
+                                title = candidate_text
+                                break
+            
+            # 방법 3: 형제 요소에서 제목 찾기
+            if not title:
+                siblings = link.find_next_siblings()
+                for sibling in siblings[:3]:  # 다음 3개 형제만 확인
+                    sibling_text = sibling.get_text(strip=True)
+                    if sibling_text and len(sibling_text) > 10 and is_valid_title(sibling_text):
+                        title = sibling_text
+                        break
             
             # PostView URL로 변환
             postview_url = ensure_postview_format(href)
             if not postview_url:
                 continue
             
-            # 유효한 제목인지 확인
-            if is_valid_title(title):
+            # 최종 검증
+            if title and is_valid_title(title):
+                print(f"블로그 {rank} 추출 성공: {title[:50]}...", file=sys.stderr)
                 return {
                     'url': postview_url,
                     'title': clean_title(title),
                     'rank': rank
                 }
         
+        print(f"블로그 {rank} 추출 실패: 유효한 제목을 찾지 못함", file=sys.stderr)
         return None
         
     except Exception as e:
@@ -258,19 +299,32 @@ def extract_blog_from_item(item, rank):
         return None
 
 def is_valid_title(title):
-    """유효한 블로그 제목인지 확인"""
+    """유효한 블로그 제목인지 확인 - 더 관대한 버전"""
     if not title or len(title) < 5:
         return False
     
-    # 네이버 UI 요소 제외
-    invalid_texts = [
-        '네이버 블로그', '블로그', '검색', '로그인', '더보기',
-        '공감', '댓글', '공유', '이웃', '메뉴', '전체보기'
+    # 길이 제한
+    if len(title) > 200:
+        return False
+    
+    # 명백히 네이버 UI 요소인 것만 제외 (더 관대하게)
+    invalid_exact_matches = [
+        '네이버 블로그', '로그인', '더보기', '전체보기', '목록열기',
+        '공유하기', '이웃추가', '프롤로그', '블로그 서재', '메뉴',
+        '바로가기', '본문', '블로그 홈', '댓글쓰기', '공감하기'
     ]
     
-    for invalid in invalid_texts:
-        if invalid in title:
+    for invalid in invalid_exact_matches:
+        if title == invalid or title.strip() == invalid:
             return False
+    
+    # URL이나 특수 패턴으로 시작하는 경우 제외
+    if title.startswith(('http', 'www', 'javascript:', 'mailto:')):
+        return False
+    
+    # 숫자만 있는 경우 제외
+    if title.isdigit():
+        return False
     
     return True
 
