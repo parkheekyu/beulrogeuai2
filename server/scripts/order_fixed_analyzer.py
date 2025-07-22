@@ -875,18 +875,57 @@ def analyze_keyword_with_correct_order(keyword):
         
         for i, li_item in enumerate(li_items[:10], 1):  # 상위 10개만 처리
             try:
-                blog_info = extract_blog_from_li_item(li_item, i)
-                if blog_info:
-                    # 블로그 내용 수집
-                    content = scrape_blog_content_simple(blog_info['url'])
-                    
-                    if content and len(content) > 100:
-                        blog_info['content'] = content[:1000]  # 미리보기용
-                        blog_data.append(blog_info)
-                        all_content += content + "\n\n"
-                        print(f"블로그 {i} 내용 수집 완료 ({len(content)}자)", file=sys.stderr)
-                    else:
-                        print(f"블로그 {i} 내용 수집 실패", file=sys.stderr)
+                # 여러 방식으로 블로그 정보 추출 시도
+                title_element = None
+                url = ""
+                title = ""
+                
+                # 방법 1: .title_link 클래스
+                title_element = li_item.find('a', class_='title_link')
+                if title_element:
+                    url = title_element.get('href', '')
+                    title = title_element.get_text(strip=True)
+                
+                # 방법 2: 일반적인 링크 (href가 blog 포함)
+                if not url:
+                    all_links = li_item.find_all('a', href=True)
+                    for link in all_links:
+                        href = link.get('href', '')
+                        if 'blog' in href or 'post' in href:
+                            url = href
+                            title = link.get_text(strip=True)
+                            if title and len(title) > 5:  # 의미있는 제목인지 확인
+                                break
+                
+                # 방법 3: 강제로 첫 번째 링크 사용
+                if not url:
+                    first_link = li_item.find('a', href=True)
+                    if first_link:
+                        url = first_link.get('href', '')
+                        title = first_link.get_text(strip=True) or f"블로그 {i}"
+                
+                if not url:
+                    print(f"블로그 {i} URL 추출 실패 - HTML: {str(li_item)[:200]}...", file=sys.stderr)
+                    continue
+                
+                print(f"블로그 {i} 정보: {title[:50]}... - {url[:50]}...", file=sys.stderr)
+                
+                blog_info = {
+                    'url': url,
+                    'title': title or f"블로그 {i}",
+                    'rank': i
+                }
+                
+                # 블로그 내용 수집
+                content = scrape_blog_content_simple(blog_info['url'])
+                
+                if content and len(content) > 100:
+                    blog_info['content'] = content[:1000]  # 미리보기용
+                    blog_data.append(blog_info)
+                    all_content += content + "\n\n"
+                    print(f"블로그 {i} 내용 수집 완료 ({len(content)}자)", file=sys.stderr)
+                else:
+                    print(f"블로그 {i} 내용 수집 실패", file=sys.stderr)
                         
             except Exception as e:
                 print(f"블로그 {i} 처리 중 오류: {e}", file=sys.stderr)
@@ -1009,6 +1048,110 @@ def analyze_search_intent_advanced(keyword, content):
         print(f"검색의도 분석 오류: {e}", file=sys.stderr)
         return f"'{keyword}' 관련 정보를 찾고 있습니다."
 
+def scrape_blog_content_simple(url):
+    """간단한 블로그 콘텐츠 수집"""
+    try:
+        headers = {
+            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36'
+        }
+        
+        response = requests.get(url, headers=headers, timeout=10)
+        response.encoding = 'utf-8'
+        
+        if response.status_code != 200:
+            return ""
+            
+        soup = BeautifulSoup(response.text, 'html.parser')
+        
+        # 네이버 블로그 본문 추출
+        content_selectors = [
+            '.se-main-container',  # 스마트에디터
+            '.post_ct',            # 구 에디터
+            '.post-view',          # 일반적인 클래스
+            '.entry-content',      # 워드프레스
+            'article',             # HTML5 article
+            '.content',            # 일반적인 content
+            '.post'                # 일반적인 post
+        ]
+        
+        content = ""
+        for selector in content_selectors:
+            element = soup.select_one(selector)
+            if element:
+                content = element.get_text(separator=' ', strip=True)
+                break
+        
+        # 내용이 너무 짧으면 body에서 추출 시도
+        if len(content) < 100:
+            content = soup.get_text(separator=' ', strip=True)
+        
+        return content[:5000]  # 최대 5000자
+        
+    except Exception as e:
+        return ""
+
+def analyze_word_frequency(content):
+    """단어 빈도 분석"""
+    try:
+        words = re.findall(r'[가-힣]{2,}', content)
+        word_counts = Counter(words)
+        
+        # 상위 20개만 반환
+        top_words = dict(word_counts.most_common(20))
+        return top_words
+        
+    except Exception:
+        return {}
+
+def extract_keywords(text):
+    """한국어 키워드 추출"""
+    try:
+        # 한글 2글자 이상 단어 추출
+        words = re.findall(r'[가-힣]{2,}', text)
+        return list(set(words))
+    except Exception:
+        return []
+
+def clean_html_tags(text):
+    """HTML 태그 제거 및 텍스트 정리"""
+    try:
+        # HTML 태그 제거
+        text = re.sub(r'<[^>]+>', '', text)
+        # 연속된 공백 정리
+        text = re.sub(r'\s+', ' ', text)
+        return text.strip()
+    except Exception:
+        return text
+
+def analyze_morpheme_pairs_advanced(content, main_keyword=""):
+    """기존 형태소 분석 (호환성 유지용)"""
+    try:
+        # 간단한 키워드 추출
+        words = re.findall(r'[가-힣]{2,}', content)
+        word_freq = Counter(words)
+        
+        pairs = []
+        main_keyword_clean = re.sub(r'[^가-힣]', '', main_keyword)
+        
+        for word, freq in word_freq.most_common(20):
+            if word != main_keyword_clean and freq >= 2:
+                pairs.append({
+                    'keyword1': main_keyword_clean,
+                    'keyword2': word,
+                    'cnt1': word_freq.get(main_keyword_clean, 1),
+                    'cnt2': freq,
+                    'co_occurrence': 1,
+                    'semantic_score': freq / max(word_freq.values()) * 100,
+                    'category': classify_keyword_category(word),
+                    'tf_score': freq / len(words)
+                })
+        
+        return pairs[:15]
+        
+    except Exception as e:
+        print(f"기본 형태소 분석 오류: {e}", file=sys.stderr)
+        return []
+
 def create_empty_result(keyword):
     """빈 결과 생성"""
     return {
@@ -1020,7 +1163,12 @@ def create_empty_result(keyword):
         "morpheme_pairs": [],
         "blog_contents": [],
         "total_words": 0,
-        "analysis_method": "empty"
+        "analysis_method": "empty",
+        "advanced_morpheme_analysis": {
+            "morpheme_pairs": [],
+            "category_analysis": {},
+            "total_analysis": {}
+        }
     }
 
 if __name__ == "__main__":

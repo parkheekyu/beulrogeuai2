@@ -262,10 +262,15 @@ ${validatedData.businessProfile?.differentiators || '차별화된 방법'}으로
         console.error('Python script stderr:', data.toString());
       });
 
+      let responsesSent = false;
+
       pythonProcess.on('close', (code) => {
+        if (responsesSent) return;
+        
         if (code !== 0) {
           console.error('Python script exited with code:', code);
           console.error('Error output:', errorBuffer);
+          responsesSent = true;
           return res.status(500).json({ 
             keyword,
             error: "키워드 분석 중 오류가 발생했습니다",
@@ -275,10 +280,12 @@ ${validatedData.businessProfile?.differentiators || '차별화된 방법'}으로
 
         try {
           const analysisResult = JSON.parse(dataBuffer);
+          responsesSent = true;
           res.json(analysisResult);
         } catch (parseError) {
           console.error('JSON parsing error:', parseError);
           console.error('Raw output:', dataBuffer);
+          responsesSent = true;
           res.status(500).json({ 
             keyword,
             error: "분석 결과 파싱 중 오류가 발생했습니다"
@@ -287,15 +294,21 @@ ${validatedData.businessProfile?.differentiators || '차별화된 방법'}으로
       });
 
       // Handle timeout (30 seconds)
-      setTimeout(() => {
-        if (!pythonProcess.killed) {
+      const timeoutId = setTimeout(() => {
+        if (!pythonProcess.killed && !responsesSent) {
           pythonProcess.kill();
+          responsesSent = true;
           res.status(500).json({ 
             keyword,
             error: "분석 시간이 초과되었습니다" 
           });
         }
       }, 30000);
+
+      // Clear timeout when process completes
+      pythonProcess.on('close', () => {
+        clearTimeout(timeoutId);
+      });
 
     } catch (error) {
       console.error('Keyword analysis error:', error);
