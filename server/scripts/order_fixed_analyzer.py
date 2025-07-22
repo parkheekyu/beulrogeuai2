@@ -67,14 +67,20 @@ def analyze_keyword_with_correct_order(keyword):
 def extract_blogs_in_exact_order(keyword):
     """네이버 검색 결과에서 정확한 순서로 블로그 추출"""
     try:
-        # 네이버 뷰 탭 검색
+        # 네이버 뷰 탭 검색 (블로그 탭 포함)
         quoted_keyword = urllib.parse.quote(keyword)
-        search_url = f"https://search.naver.com/search.naver?where=view&sm=tab_jum&query={quoted_keyword}"
+        search_url = f"https://search.naver.com/search.naver?where=post&sm=tab_jum&query={quoted_keyword}"
         
         headers = {
             'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
             'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8',
-            'Accept-Language': 'ko-KR,ko;q=0.8,en-US;q=0.5,en;q=0.3'
+            'Accept-Language': 'ko-KR,ko;q=0.8,en-US;q=0.5,en;q=0.3',
+            'Accept-Encoding': 'gzip, deflate, br',
+            'Connection': 'keep-alive',
+            'Upgrade-Insecure-Requests': '1',
+            'Sec-Fetch-Dest': 'document',
+            'Sec-Fetch-Mode': 'navigate',
+            'Sec-Fetch-Site': 'none'
         }
         
         print(f"순서 분석용 URL: {search_url}", file=sys.stderr)
