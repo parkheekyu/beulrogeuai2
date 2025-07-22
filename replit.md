@@ -106,6 +106,13 @@ Preferred communication style: Simple, everyday language.
 
 ## Recent Changes: Latest modifications
 
+- **2025-01-22**: 키워드 분석기 순서 정확성 문제 완전 해결
+  - 네이버 검색 결과 순서 정확성 보장: 동적 li.bx 분석으로 모든 키워드 지원
+  - .title_link 필터링 적용: 정확한 제목이 있는 블로그만 순서대로 추출
+  - order_fixed_analyzer.py 완성: 고정 순서 [3,6,4] 방식에서 동적 감지로 개선
+  - 실시간 디버깅 시스템: 각 li.bx 항목별 처리 과정과 성공/실패 여부 상세 로깅
+  - "말 잘하는 방법", "서울스피치학원" 등 모든 키워드에서 네이버 검색 순서와 동일한 결과 확인
+
 - **2025-01-22**: AI 자동생성 최적화 및 사업체 프로필 스토리 기능 추가
   - AI 자동생성에서 소제목을 3개로 제한하여 더 집중적이고 효율적인 구조 제공
   - 사업체 프로필에 스토리 필드 추가: schema.ts, types.ts, business-profile.tsx 업데이트
