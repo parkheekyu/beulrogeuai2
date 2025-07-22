@@ -1,0 +1,221 @@
+1. 전체 호출 흐름(시퀀스)
+랩블로그의 키워드 분석은 크게 세 단계로 구성됩니다.
+
+블록 리스트 조회 (searchKeywordSmartBlockList)
+
+블록별 포스트 개수 조회 (searchKeywordSmartBlockPostList)
+
+블록별 포스트 상세 정보 조회 (searchKeywordSmartBlockPostDetail)
+
+사용자가 “에어비앤비 창업” 같은 키워드를 입력하면, 먼저 어떤 분석 블록(‘주제 인기글’, ‘연관 키워드’, ‘Q&A’, ‘유튜브 영상’ 등)이 있을지 리스트업한 뒤, 각 블록마다 몇 개의 포스트가 있는지 집계하고, 마지막으로 실제 포스트 목록과 세부 정보를 가져오는 형태입니다.
+
+2. HTTP 통신 상세
+2.1. 공통 HTTP 설정
+프로토콜: HTTP/2.0
+
+메서드: POST
+
+주요 헤더
+
+txt
+복사
+편집
+:method: POST  
+:scheme: https  
+pathName: /keyword/keywordSearchNew  ← 내부 라우팅용  
+sec-ch-ua, sec-ch-ua-platform, sec-ch-ua-mobile  ← 브라우저 정보  
+Referer: https://lablog.co.kr/keyword/keywordSearchNew  
+User-Agent: Chrome/Whale 사용자 에이전트 문자열  
+Accept: application/json, text/plain, */*  
+Content-Type: application/json  
+쿠키: 요청마다 별도 세션 쿠키는 없으며, 대신 Referer 기반 검증을 수행하는 것으로 추정됩니다.
+
+응답 헤더
+
+txt
+복사
+편집
+content-type: application/json  
+content-length: 숫자  
+server: nginx/1.22.1  
+date: GMT 기준 응답 시각  
+2.2. 타이밍(Timings)
+각 요청의 timings 필드를 보면,
+
+blocked: DNS·TCP 핸드셰이크 이전 블로킹 시간(평균 5~10ms)
+
+dns: DNS 조회 (0ms, 이미 캐시된 경우)
+
+connect: TLS 핸드셰이크 (약 5~10ms)
+
+send: 페이로드 전송 (1ms 미만)
+
+wait: 서버 처리 시간으로 평균 ~5,500ms가 소요됨
+
+receive: 응답 수신 시간(약 50~100ms)
+
+→ 서버에서 크롤링·형태소 분석·점수 계산 등을 실시간으로 수행하기 때문에, wait가 지배적인 지연 요소입니다.
+
+3. 요청 페이로드(Request Payload) 구조
+3.1. 블록 리스트 조회
+엔드포인트:
+
+nginx
+복사
+편집
+POST https://lablog.co.kr/keyword/searchKeywordSmartBlockList
+페이로드:
+
+json
+복사
+편집
+{
+  "keyword": "에어비앤비 창업"
+}
+역할: 해당 키워드로 어떤 ‘스마트블록(분석 섹션)’을 반환할지 결정
+
+3.2. 블록별 포스트 개수 조회
+엔드포인트:
+
+nginx
+복사
+편집
+POST https://lablog.co.kr/keyword/searchKeywordSmartBlockPostList
+페이로드(예시):
+
+json
+복사
+편집
+{
+  "smartBlock": {
+    "smartBlockSeq": 1,
+    "smartBlockKeyword": "주제 인기글",
+    "smartBlockType": "view",
+    "smartBlockHref": "https://search.naver.com/search.naver?where=..."
+    "smartBlockViewFlag": true,
+    "smartBlockImageUrl": null,
+    "subKeywordMorphemeList": []
+  },
+  "smartBlockPostCnt": 30
+}
+역할: 각 블록별 실제 게시글(포스트) 총 개수를 조회
+
+3.3. 블록별 포스트 상세 정보 조회
+엔드포인트:
+
+nginx
+복사
+편집
+POST https://lablog.co.kr/keyword/searchKeywordSmartBlockPostDetail
+페이로드(예시):
+
+json
+복사
+편집
+{
+  "keyword": "에어비앤비 창업",
+  "keywordMorphemeList": ["에어","비앤비","창업"],
+  "smartBlock": { /* 위와 동일한 smartBlock 객체 */ },
+  "smartBlockPostList": [ /* 이전 요청에서 받은 dummy list */ ],
+  "subKeywordMorphemeList": []
+}
+응답:
+
+json
+복사
+편집
+{
+  "result": true,
+  "responseCode": 2,
+  "smartBlockPostList": [
+    {
+      "seq": 1,
+      "title": "에어비앤비 주가 주식 전망...",
+      "titleMorpheme": "에어, 비앤비, 주가, 주식, 전망...",
+      "href": "https://m.blog.naver.com/...",
+      "addDate": "2025.06.24",
+      "indicesLabel": "최적3",
+      "isInf": true,
+      "isOfficialBlog": null,
+      "overallScore": "146.21",
+      "crank": "94.11"
+    },
+    {
+      "seq": 2,
+      /* … 두 번째 포스트 정보 … */
+    }
+    /* … */
+  ]
+}
+주요 응답 필드
+
+seq: 순번
+
+title: 글 제목 문자열
+
+titleMorpheme: 형태소 분석된 키워드 리스트(문장)
+
+href: 원본 포스트 URL
+
+addDate: 발행일(YYYY.MM.DD)
+
+indicesLabel: “최적3”/“카페”/“유튜브” 등 추천 위치 라벨
+
+isInf: 인플루언서 여부(Boolean)
+
+isOfficialBlog: 공식 블로그 여부(Boolean/null)
+
+overallScore: 종합 점수(문자열)
+
+crank: 경쟁력 순위(문자열)
+
+4. 내부 동작 로직(추정)
+키워드 형태소 분석
+
+입력 키워드(에어비앤비 창업)를 Nori·Kuromoji·Mecab 유사 형태소 분석기 또는 자체 엔진으로 분해
+
+keywordMorphemeList에 결과 저장
+
+스마트블록 분류
+
+“주제 인기글”, “연관 키워드”, “Q&A”, “유튜브 영상” 등 블록 유형을 동적으로 결정
+
+각 블록별 smartBlockHref를 통해 네이버 검색·카페·뉴스·유튜브 API를 호출
+
+크롤링 및 데이터 수집
+
+smartBlockHref URL에서 HTML 크롤링
+
+메타데이터(제목, 발행일, 링크) 추출
+
+포스트 필터링 및 분석
+
+수집된 콘텐츠에 대해 형태소 빈도·키워드 포함 여부·연관어 출현 빈도 등 NLP 분석
+
+overallScore, crank 계산 (TF-IDF 유사도, 페이지 랭크 등 사용 추정)
+
+인플루언서·공식 블로그 판단 로직 적용
+
+차례대로 API 응답
+
+서버 → 클라이언트 → 프론트엔드가 동적으로 UI에 렌더링
+
+5. 퍼포먼스 및 최적화 고려
+병렬 처리가능성: 블록별 요청을 병렬로 요청하면 총 처리 시간이 줄어듦
+
+캐싱: 인기 키워드에 한해 wait를 줄이기 위해 최근 결과를 Redis·Memcached 등 캐시 가능
+
+Rate Limit: pathName 헤더 기반으로 IP·세션당 호출 제한 로직 존재 가능
+
+Lazy Loading: 블록 상세정보는 사용자가 스크롤할 때 로드
+
+6. 종합 제언
+유사 시스템 구축 시
+
+단계별 API 구조를 모방: 블록 리스트 → 개수 조회 → 상세 조회
+
+NLP 분석 모듈(형태소 분석, TF-IDF, 랭킹 알고리즘) 분리
+
+비동기·캐시·병렬처리로 사용자 체감 속도 최적화
+
+모니터링 지표(Request Time, Error Rate, Cache Hit Rate) 수집
