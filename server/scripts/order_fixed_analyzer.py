@@ -552,35 +552,8 @@ def analyze_morpheme_pairs(content, main_keyword):
         cleaned_content = re.sub(r'\s+', ' ', cleaned_content)
         
         # 2. 형태소 분석 - 명사 위주 추출 (NNG, NNP 품사 시뮬레이션)
-        # 한글 2-8글자 명사형 단어 추출 (긴 복합어 지원)
-        nouns = re.findall(r'[가-힣]{2,8}', cleaned_content)
-        
-        # 2.5. 특별 복합어 처리 - 분할된 단어 복원
-        compound_words = {
-            'communication': '커뮤니케이션',
-            'presentation': '프레젠테이션',
-            'interview': '인터뷰',
-            'speech': '스피치',
-            'coaching': '코칭'
-        }
-        
-        # 영어 단어를 한글로 변환하여 추가
-        for eng, kor in compound_words.items():
-            if eng in cleaned_content.lower():
-                nouns.append(kor)
-        
-        # 분할된 단어 복원 시도
-        restored_words = []
-        for i, word in enumerate(nouns):
-            # "커뮤"와 "니케이션"이 인접하면 "커뮤니케이션"으로 합치기
-            if word.endswith('커뮤') and i + 1 < len(nouns) and nouns[i + 1].startswith('니케'):
-                restored_words.append('커뮤니케이션')
-            elif word.endswith('스피치') and i + 1 < len(nouns) and nouns[i + 1].startswith('커뮤'):
-                restored_words.append('스피치커뮤니케이션')
-            elif not (word.startswith('니케') or word.startswith('커뮤') and i > 0 and nouns[i-1].endswith('스피치')):
-                restored_words.append(word)
-        
-        nouns = restored_words
+        # 한글 2-5글자 형태소 단위 추출 (의미 단위 분할)
+        nouns = re.findall(r'[가-힣]{2,5}', cleaned_content)
         
         # 3. 불용어 제거 (조사, 어미, 접속사 등)
         stopwords = {
@@ -602,9 +575,9 @@ def analyze_morpheme_pairs(content, main_keyword):
             if freq >= 2:  # 최소 2회 이상 등장 (기준 완화)
                 tf_score = freq / total_words
                 # 단어 길이 가중치 (더 긴 단어에 높은 점수)
-                length_weight = min(3.0, len(word) / 2)
+                length_weight = min(2.0, len(word) / 2)
                 # 복합어 보너스 (띄어쓰기 없는 긴 단어)
-                compound_bonus = 2.0 if len(word) >= 6 else 1.5 if len(word) >= 4 else 1.0
+                compound_bonus = 1.5 if len(word) >= 4 else 1.0
                 
                 score = tf_score * length_weight * compound_bonus
                 significant_words.append((word, freq, score))
