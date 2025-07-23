@@ -103,6 +103,19 @@ export async function generateColumn(data: any) {
 ${data.researchData.key_insights ? `핵심 인사이트:
 ${data.researchData.key_insights.map((insight: string) => `• ${insight}`).join('\n')}` : ''}
 
+${data.researchData.subtitle_research ? `
+
+= 소제목별 세부 조사 결과 =
+${Object.entries(data.researchData.subtitle_research).map(([key, research]: [string, any]) => `
+${research.title}:
+- 핵심 개념: ${research.core_concepts?.join(', ') || '없음'}
+- 과학적 근거: ${research.scientific_evidence?.join(', ') || '없음'}
+- 실용적 방법: ${research.practical_methods?.join(', ') || '없음'}
+- 실제 사례: ${research.real_examples?.join(', ') || '없음'}
+- 흔한 실수: ${research.common_mistakes?.join(', ') || '없음'}
+- 전문가 팁: ${research.expert_tips?.join(', ') || '없음'}
+`).join('\n')}` : ''}
+
 ${data.researchData.professional_knowledge ? `전문 지식:
 ${data.researchData.professional_knowledge.map((knowledge: string) => `• ${knowledge}`).join('\n')}` : ''}
 
@@ -114,9 +127,6 @@ ${data.researchData.industry_trends.map((trend: string) => `• ${trend}`).join(
 
 ${data.researchData.actionable_tips ? `실행 가능한 팁:
 ${data.researchData.actionable_tips.map((tip: string) => `• ${tip}`).join('\n')}` : ''}
-
-${data.researchData.common_mistakes ? `피해야 할 실수:
-${data.researchData.common_mistakes.map((mistake: string) => `• ${mistake}`).join('\n')}` : ''}
 ` : '';
 
   const prompt = `## 최종 작성 규칙
@@ -166,13 +176,13 @@ ${researchInfo}
 반드시 기획된 소제목을 그대로 사용하되, 앞에 번호만 붙여서 작성하세요:
 ${data.subtitles.filter((s: string) => s.trim()).map((subtitle: string, index: number) => `${index + 1}. ${subtitle}`).join('\n')}
 
-각 소제목마다 자연스럽게 다음 내용을 포함하되, 구조적 워딩 없이 바로 내용으로 시작하세요:
+각 소제목마다 해당 소제목의 조사 결과를 반드시 활용하여 자연스럽게 다음 내용을 포함하되, 구조적 워딩 없이 바로 내용으로 시작하세요:
 
-- 핵심 메시지를 명확하게 제시
-- 과학적 연구, 통계, 이론적 배경으로 뒷받침
-- 구체적이고 생생한 실제 사례 (환경, 인물, 상황 구체적 묘사)
-- 독자가 쉽게 따라할 수 있는 단계별 설명
-- 실행 가능한 행동지침
+- 해당 소제목의 핵심 개념과 과학적 근거를 기반으로 핵심 메시지 제시
+- 조사된 실용적 방법들을 구체적으로 설명
+- 조사된 실제 사례들을 생생하게 묘사 (환경, 인물, 상황 구체적 묘사)
+- 조사된 전문가 팁들을 독자가 쉽게 따라할 수 있는 단계별로 설명
+- 조사된 흔한 실수들을 피하면서 실행 가능한 행동지침 제시
 
 ### 결론부 작성 가이드:
 자연스럽게 다음 요소들을 포함하여 마무리하세요:
@@ -267,7 +277,7 @@ interface ContentResearchRequest {
 }
 
 export async function researchContent(request: ContentResearchRequest) {
-  const prompt = `다음 정보를 바탕으로 전문적이고 정확한 콘텐츠 작성을 위한 심화 조사를 진행해주세요:
+  const prompt = `다음 정보를 바탕으로 각 소제목별로 세분화된 전문적이고 정확한 콘텐츠 작성을 위한 심화 조사를 진행해주세요:
 
 주제: ${request.topic}
 소제목들: ${request.subtitles.join(', ')}
@@ -275,10 +285,22 @@ export async function researchContent(request: ContentResearchRequest) {
 문제점: ${request.problem || '미정'}
 카테고리: ${request.category || '일반'}
 
-다음 JSON 형식으로 전문 지식을 정리해주세요:
+각 소제목에 대해 구체적으로 조사하여 다음 JSON 형식으로 전문 지식을 정리해주세요:
 {
   "topic": "주제명",
   "expertise_areas": ["관련 전문분야1", "관련 전문분야2", "관련 전문분야3"],
+  "subtitle_research": {
+    ${request.subtitles.map((subtitle, index) => `
+    "subtitle_${index + 1}": {
+      "title": "${subtitle}",
+      "core_concepts": ["핵심 개념1", "핵심 개념2", "핵심 개념3"],
+      "scientific_evidence": ["과학적 근거1", "과학적 근거2"],
+      "practical_methods": ["실용적 방법1", "실용적 방법2", "실용적 방법3"],
+      "real_examples": ["실제 사례1", "실제 사례2"],
+      "common_mistakes": ["흔한 실수1", "흔한 실수2"],
+      "expert_tips": ["전문가 팁1", "전문가 팁2"]
+    }`).join(',')}
+  },
   "key_insights": [
     "핵심 인사이트 1 - 해당 주제의 가장 중요한 통찰",
     "핵심 인사이트 2 - 업계 전문가들이 강조하는 포인트",
@@ -295,14 +317,9 @@ export async function researchContent(request: ContentResearchRequest) {
     "타겟 맞춤 솔루션 3 - 단계별 접근 전략"
   ],
   "industry_trends": [
-    "업계 동향 1 - 2024년 현재 트렌드",
+    "업계 동향 1 - 2025년 현재 트렌드",
     "업계 동향 2 - 미래 전망과 변화 방향",
     "업계 동향 3 - 시장 변화와 기회 요인"
-  ],
-  "common_mistakes": [
-    "주의사항 1 - 흔히 범하는 실수와 부작용",
-    "주의사항 2 - 피해야 할 접근 방식",
-    "주의사항 3 - 오해하기 쉬운 개념"
   ],
   "actionable_tips": [
     "실행팁 1 - 즉시 적용 가능한 방법",
@@ -311,7 +328,7 @@ export async function researchContent(request: ContentResearchRequest) {
   ]
 }
 
-각 항목은 구체적이고 실용적이며, 신뢰할 수 있는 정보로 작성해주세요. 
+각 소제목별로 구체적이고 실용적이며, 신뢰할 수 있는 정보로 작성해주세요. 
 특히 ${request.targetAudience || '일반 독자'}가 이해하기 쉽고 실제로 활용할 수 있는 내용으로 구성해주세요.`;
 
   const response = await ai.models.generateContent({
