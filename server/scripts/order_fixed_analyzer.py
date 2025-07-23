@@ -552,17 +552,53 @@ def analyze_morpheme_pairs(content, main_keyword):
         cleaned_content = re.sub(r'[^\w\s가-힣]', ' ', cleaned_content)
         cleaned_content = re.sub(r'\s+', ' ', cleaned_content)
         
-        # 2. 형태소 분석 - 명사 위주 추출 (NNG, NNP 품사 시뮬레이션)
-        # 한글 2-5글자 형태소 단위 추출 (의미 단위 분할)
-        nouns = re.findall(r'[가-힣]{2,5}', cleaned_content)
+        # 2. 의미있는 형태소 분석 - 완전한 단어 단위 추출
+        # 복합어와 완전한 명사 우선 추출
+        meaningful_words = []
         
-        # 3. 불용어 제거 (조사, 어미, 접속사 등)
+        # Step 1: 긴 복합어 먼저 추출 (4-8글자)
+        compound_words = re.findall(r'[가-힣]{4,8}', cleaned_content)
+        for word in compound_words:
+            # 의미있는 복합어만 선별 (끝이 명사형태로 끝나는 것)
+            if word.endswith(('업체', '회사', '센터', '학원', '방법', '기술', '서비스', '시스템', '프로그램', '솔루션')):
+                meaningful_words.append(word)
+        
+        # Step 2: 일반 명사 추출 (2-5글자)
+        regular_nouns = re.findall(r'[가-힣]{2,5}', cleaned_content)
+        
+        # 절반짜리 형태소 필터링
+        incomplete_patterns = [
+            r'.*제$',  # "홈페이지제" 같은 불완전한 형태소
+            r'^제.*',  # "제작업체"에서 "제"만 떨어진 것
+            r'.*의$',  # "업체의" 같은 조사 포함
+            r'.*을$', r'.*를$', r'.*이$', r'.*가$',  # 조사 포함
+            r'.*에서$', r'.*에게$', r'.*로$', r'.*으로$'  # 조사 포함
+        ]
+        
+        filtered_nouns = []
+        for word in regular_nouns:
+            # 불완전한 패턴 제외
+            is_incomplete = any(re.match(pattern, word) for pattern in incomplete_patterns)
+            if not is_incomplete and len(word) >= 2:
+                filtered_nouns.append(word)
+        
+        # 복합어 우선, 일반 명사 후순위로 결합
+        nouns = meaningful_words + filtered_nouns
+        
+        # 3. 불용어 제거 (의미없는 단어, 조사, 어미, 접속사 등)
         stopwords = {
+            # 접속사, 부사
             '그리고', '하지만', '그런데', '따라서', '또한', '즉', '예를', '들어',
             '이런', '저런', '그런', '어떤', '이것', '저것', '그것', '여기', '저기', '거기',
             '때문', '경우', '사실', '정말', '진짜', '아직', '이미', '벌써', '곧', '먼저',
             '다시', '또', '더', '가장', '매우', '너무', '정말', '아주', '꽤', '상당',
-            '약간', '조금', '많이', '적게', '크게', '작게', '길게', '짧게'
+            '약간', '조금', '많이', '적게', '크게', '작게', '길게', '짧게',
+            # 의미없는 절반짜리 형태소
+            '홈페이지제', '제작업', '페이지제', '작업체', '업체의', '회사의', '센터의',
+            # 일반적인 동사 어간
+            '있습니다', '합니다', '됩니다', '있는', '하는', '되는', '만드는', '보는',
+            # 불완전한 형태소
+            '제', '의', '을', '를', '이', '가', '에서', '에게', '로', '으로'
         }
         
         nouns = [word for word in nouns if word not in stopwords and len(word) >= 2]
