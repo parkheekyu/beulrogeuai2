@@ -11,14 +11,24 @@ interface ContentDeveloperProps {
   onResearchComplete: (data: ResearchResult) => void;
 }
 
+interface SubtitleResearch {
+  title: string;
+  core_concepts: string[];
+  scientific_evidence: string[];
+  practical_methods: string[];
+  real_examples: string[];
+  common_mistakes: string[];
+  expert_tips: string[];
+}
+
 interface ResearchResult {
   topic: string;
   expertise_areas: string[];
+  subtitle_research: { [key: string]: SubtitleResearch };
   key_insights: string[];
   professional_knowledge: string[];
   target_solutions: string[];
   industry_trends: string[];
-  common_mistakes: string[];
   actionable_tips: string[];
 }
 
@@ -159,6 +169,52 @@ export default function ContentDeveloper({ columnData, onResearchComplete }: Con
               </div>
             </div>
 
+            {/* 소제목별 세부 조사 */}
+            <div>
+              <h4 className="font-medium text-gray-900 mb-3">소제목별 세부 조사</h4>
+              <div className="space-y-4">
+                {Object.entries(researchResult.subtitle_research).map(([key, research]) => (
+                  <div key={key} className="border border-gray-200 rounded-lg p-4">
+                    <h5 className="font-medium text-gray-800 mb-3">📋 {research.title}</h5>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-sm">
+                      <div>
+                        <span className="font-medium text-blue-600">핵심 개념:</span>
+                        <ul className="mt-1 space-y-1">
+                          {research.core_concepts?.map((concept: string, idx: number) => (
+                            <li key={idx} className="text-gray-700">• {concept}</li>
+                          ))}
+                        </ul>
+                      </div>
+                      <div>
+                        <span className="font-medium text-green-600">실용적 방법:</span>
+                        <ul className="mt-1 space-y-1">
+                          {research.practical_methods?.map((method: string, idx: number) => (
+                            <li key={idx} className="text-gray-700">• {method}</li>
+                          ))}
+                        </ul>
+                      </div>
+                      <div>
+                        <span className="font-medium text-purple-600">과학적 근거:</span>
+                        <ul className="mt-1 space-y-1">
+                          {research.scientific_evidence?.map((evidence: string, idx: number) => (
+                            <li key={idx} className="text-gray-700">• {evidence}</li>
+                          ))}
+                        </ul>
+                      </div>
+                      <div>
+                        <span className="font-medium text-orange-600">전문가 팁:</span>
+                        <ul className="mt-1 space-y-1">
+                          {research.expert_tips?.map((tip: string, idx: number) => (
+                            <li key={idx} className="text-gray-700">• {tip}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
             {/* 업계 트렌드 */}
             <div>
               <h4 className="font-medium text-gray-900 mb-3">업계 동향 & 트렌드</h4>
@@ -178,7 +234,9 @@ export default function ContentDeveloper({ columnData, onResearchComplete }: Con
             <div>
               <h4 className="font-medium text-gray-900 mb-3">피해야 할 실수</h4>
               <div className="space-y-2">
-                {researchResult.common_mistakes.map((mistake, index) => (
+                {Object.values(researchResult.subtitle_research).flatMap(research => 
+                  research.common_mistakes || []
+                ).map((mistake: string, index: number) => (
                   <div key={index} className="p-3 bg-red-50 rounded-lg text-sm border-l-4 border-red-400">
                     <div className="flex items-start gap-2">
                       <AlertCircle className="w-4 h-4 text-red-500 mt-0.5 flex-shrink-0" />
