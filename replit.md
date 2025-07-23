@@ -106,6 +106,15 @@ Preferred communication style: Simple, everyday language.
 
 ## Recent Changes: Latest modifications
 
+- **2025-01-23**: 칼럼 생성 프롬프트 엄격 규칙 적용 완료
+  - 글자수 2500자 이하 강제 제한으로 품질 집중
+  - 마크다운 문법 완전 금지: ##, **, ### 등 모든 기호 차단
+  - 구조 워딩 완전 제거: "주장:", "근거:", "사례:" 등 절대 사용 금지
+  - 오글거리는 표현 차단: "놀라운", "마법같은", "혁신적인" 등 금지
+  - 담백하고 직관적인 표현 강제: AI 어투, 과장 표현, 감탄문 연발 차단
+  - 3문장마다 2줄 띄우기, "당신" 대신 "여러분" 사용 규칙 적용
+  - 순수 텍스트 출력으로 가독성 대폭 향상
+
 - **2025-01-22**: 네이버급 키워드 분석 시스템 완전 구현
   - 네이버 방식 검색의도 분석: Informational/Transactional/Commercial/Navigational 4가지 의도 분류
   - 고도화된 형태소 분석: TF-IDF 스코어링, Co-occurrence 네트워크, 의미적 관련성 분석
