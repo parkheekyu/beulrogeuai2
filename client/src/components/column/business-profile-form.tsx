@@ -187,6 +187,16 @@ export default function BusinessProfileForm({ profile, onChange }: BusinessProfi
               rows={4}
             />
           </div>
+
+          <div className="md:col-span-2">
+            <Label>말투/어투</Label>
+            <Textarea
+              value={profile.writingStyle || ''}
+              onChange={(e) => onChange('writingStyle', e.target.value)}
+              placeholder="구체적인 예시를 작성해주세요 (예: '여러분, 오늘은 함께 이야기해볼까요?', '정말 중요한 포인트입니다', '제 경험상 말씀드리면', '실제로 많은 분들이 이런 고민을 하시더라고요')"
+              rows={4}
+            />
+          </div>
         </div>
       </CardContent>
     </Card>

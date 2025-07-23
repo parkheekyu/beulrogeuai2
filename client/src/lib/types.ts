@@ -9,6 +9,7 @@ export interface BusinessProfile {
   credentials: string;
   contact: string;
   story?: string;
+  writingStyle?: string;
 }
 
 export interface KeywordAnalysis {

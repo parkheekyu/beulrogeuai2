@@ -149,6 +149,11 @@ ${data.businessProfile ? Object.entries(data.businessProfile)
   .map(([key, value]) => `${key}: ${value}`)
   .join('\n') : ''}
 
+${data.businessProfile?.writingStyle ? `
+## 글쓰기 스타일 가이드
+말투/어투 예시: ${data.businessProfile.writingStyle}
+위의 말투와 어투 예시를 참고하여 자연스럽고 일관성 있게 작성하세요.` : ''}
+
 ${researchInfo}
 
 ## 작성 구조 (반드시 준수)

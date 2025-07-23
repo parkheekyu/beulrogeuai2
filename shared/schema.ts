@@ -34,7 +34,8 @@ export const businessProfileSchema = z.object({
   differentiators: z.string().optional(),
   credentials: z.string().optional(),
   contact: z.string().optional(),
-  story: z.string().optional(), // 개인 스토리 필드 추가
+  story: z.string().optional(),
+  writingStyle: z.string().optional(), // 말투/어투 필드 추가
 });
 
 export const insertColumnSchema = createInsertSchema(columns).omit({

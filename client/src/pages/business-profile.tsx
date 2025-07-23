@@ -32,7 +32,9 @@ export default function BusinessProfilePage() {
     differentiators: '',
     credentials: '',
     contact: '',
-    story: ''
+    story: '',
+    writingStyle: '',
+    attachedKnowledge: ''
   });
 
   // 로컬 스토리지에서 프로필 목록 로드
@@ -170,7 +172,8 @@ export default function BusinessProfilePage() {
       differentiators: '',
       credentials: '',
       contact: '',
-      story: ''
+      story: '',
+      writingStyle: ''
     });
     setProfileName('');
     setSelectedProfileId('');
@@ -384,6 +387,17 @@ export default function BusinessProfilePage() {
                         value={currentProfile.story || ''}
                         onChange={(e) => updateProfileField('story', e.target.value)}
                         placeholder="예: 저 역시 20년 전, 처음 강단에 섰을 때를 생생히 기억합니다. 다리는 후들거리고, 목소리는 떨리고, 머릿속은 하얘졌죠. 그때의 저와 지금의 제가 다른 점이 있다면, 단지 그 불안을 다루는 방법을 알게 되었다는 것뿐입니다."
+                        rows={4}
+                        disabled={!isEditing && selectedProfileId !== ''}
+                      />
+                    </div>
+
+                    <div>
+                      <Label>말투/어투</Label>
+                      <Textarea
+                        value={currentProfile.writingStyle || ''}
+                        onChange={(e) => updateProfileField('writingStyle', e.target.value)}
+                        placeholder="구체적인 예시를 작성해주세요 (예: '여러분, 오늘은 함께 이야기해볼까요?', '정말 중요한 포인트입니다', '제 경험상 말씀드리면', '실제로 많은 분들이 이런 고민을 하시더라고요')"
                         rows={4}
                         disabled={!isEditing && selectedProfileId !== ''}
                       />
