@@ -38,7 +38,8 @@ def analyze_keyword_with_correct_order(keyword):
                     'title': clean_title,
                     'url': blog_info['url'],
                     'content': clean_content,
-                    'length': len(clean_content)
+                    'length': len(clean_content),
+                    'rank': blog_info.get('rank', i+1)  # rank 정보 포함
                 })
                 
                 all_content += " " + clean_content
