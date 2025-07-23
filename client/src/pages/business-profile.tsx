@@ -33,8 +33,7 @@ export default function BusinessProfilePage() {
     credentials: '',
     contact: '',
     story: '',
-    writingStyle: '',
-    attachedKnowledge: ''
+    writingStyle: ''
   });
 
   // 로컬 스토리지에서 프로필 목록 로드
@@ -126,7 +125,8 @@ export default function BusinessProfilePage() {
         differentiators: profile.differentiators,
         credentials: profile.credentials,
         contact: profile.contact,
-        story: profile.story || ''
+        story: profile.story || '',
+        writingStyle: profile.writingStyle || ''
       });
       setProfileName(profile.name);
       setIsEditing(false);
@@ -193,7 +193,10 @@ export default function BusinessProfilePage() {
             <Plus className="w-4 h-4 mr-2" />
             새 프로필
           </Button>
-          <Button onClick={saveProfile} disabled={!isEditing && !selectedProfileId}>
+          <Button 
+            onClick={saveProfile} 
+            disabled={!isEditing || (!profileName.trim() || !currentProfile.writerName || !currentProfile.businessName)}
+          >
             <Save className="w-4 h-4 mr-2" />
             저장
           </Button>
@@ -279,7 +282,7 @@ export default function BusinessProfilePage() {
                       value={profileName}
                       onChange={(e) => setProfileName(e.target.value)}
                       placeholder="예: 메인 스피치 학원"
-                      disabled={!isEditing && selectedProfileId !== ''}
+                      disabled={!isEditing}
                     />
                   </div>
 
@@ -291,7 +294,7 @@ export default function BusinessProfilePage() {
                         value={currentProfile.writerName}
                         onChange={(e) => updateProfileField('writerName', e.target.value)}
                         placeholder="남현준"
-                        disabled={!isEditing && selectedProfileId !== ''}
+                        disabled={!isEditing}
                       />
                     </div>
 
@@ -301,7 +304,7 @@ export default function BusinessProfilePage() {
                         value={currentProfile.businessName}
                         onChange={(e) => updateProfileField('businessName', e.target.value)}
                         placeholder="플러스스피치 학원"
-                        disabled={!isEditing && selectedProfileId !== ''}
+                        disabled={!isEditing}
                       />
                     </div>
 
@@ -311,7 +314,7 @@ export default function BusinessProfilePage() {
                         value={currentProfile.position}
                         onChange={(e) => updateProfileField('position', e.target.value)}
                         placeholder="대표원장"
-                        disabled={!isEditing && selectedProfileId !== ''}
+                        disabled={!isEditing}
                       />
                     </div>
 
@@ -321,7 +324,7 @@ export default function BusinessProfilePage() {
                         value={currentProfile.contact}
                         onChange={(e) => updateProfileField('contact', e.target.value)}
                         placeholder="1588-1234"
-                        disabled={!isEditing && selectedProfileId !== ''}
+                        disabled={!isEditing}
                       />
                     </div>
                   </div>
@@ -335,7 +338,7 @@ export default function BusinessProfilePage() {
                         onChange={(e) => updateProfileField('experience', e.target.value)}
                         placeholder="20여 년간 스피치를 연구하며 약 1만 명의 수강생분들과 함께 했습니다"
                         rows={3}
-                        disabled={!isEditing && selectedProfileId !== ''}
+                        disabled={!isEditing}
                       />
                     </div>
 
@@ -346,7 +349,7 @@ export default function BusinessProfilePage() {
                         onChange={(e) => updateProfileField('achievements', e.target.value)}
                         placeholder="최근 5년간 95.5%라는 만족도를 보이며, 강남지역에서 압도적인 인기를 얻고 있습니다"
                         rows={3}
-                        disabled={!isEditing && selectedProfileId !== ''}
+                        disabled={!isEditing}
                       />
                     </div>
 
@@ -356,7 +359,7 @@ export default function BusinessProfilePage() {
                         value={currentProfile.specialties}
                         onChange={(e) => updateProfileField('specialties', e.target.value)}
                         placeholder="발표불안 극복, 스피치 교육, 보이스 트레이닝, 면접 코칭"
-                        disabled={!isEditing && selectedProfileId !== ''}
+                        disabled={!isEditing}
                       />
                     </div>
 
@@ -367,7 +370,7 @@ export default function BusinessProfilePage() {
                         onChange={(e) => updateProfileField('differentiators', e.target.value)}
                         placeholder="심리학 기반 접근법으로 근본적인 해결책 제시, 1:1 맞춤형 코칭 시스템"
                         rows={3}
-                        disabled={!isEditing && selectedProfileId !== ''}
+                        disabled={!isEditing}
                       />
                     </div>
 
@@ -377,7 +380,7 @@ export default function BusinessProfilePage() {
                         value={currentProfile.credentials}
                         onChange={(e) => updateProfileField('credentials', e.target.value)}
                         placeholder="스피치 지도사 1급, 심리상담사 2급, NLP 전문가"
-                        disabled={!isEditing && selectedProfileId !== ''}
+                        disabled={!isEditing}
                       />
                     </div>
 
@@ -388,7 +391,7 @@ export default function BusinessProfilePage() {
                         onChange={(e) => updateProfileField('story', e.target.value)}
                         placeholder="예: 저 역시 20년 전, 처음 강단에 섰을 때를 생생히 기억합니다. 다리는 후들거리고, 목소리는 떨리고, 머릿속은 하얘졌죠. 그때의 저와 지금의 제가 다른 점이 있다면, 단지 그 불안을 다루는 방법을 알게 되었다는 것뿐입니다."
                         rows={4}
-                        disabled={!isEditing && selectedProfileId !== ''}
+                        disabled={!isEditing}
                       />
                     </div>
 
@@ -399,7 +402,7 @@ export default function BusinessProfilePage() {
                         onChange={(e) => updateProfileField('writingStyle', e.target.value)}
                         placeholder="구체적인 예시를 작성해주세요 (예: '여러분, 오늘은 함께 이야기해볼까요?', '정말 중요한 포인트입니다', '제 경험상 말씀드리면', '실제로 많은 분들이 이런 고민을 하시더라고요')"
                         rows={4}
-                        disabled={!isEditing && selectedProfileId !== ''}
+                        disabled={!isEditing}
                       />
                     </div>
                   </div>
