@@ -10,9 +10,10 @@ import urllib.parse
 from collections import Counter
 from bs4 import BeautifulSoup
 
-def analyze_keyword_with_correct_order(keyword):
+def analyze_keyword_with_correct_order(keyword, session_id=None):
     """순서 정확성에 특화된 키워드 분석"""
-    print(f"키워드 '{keyword}' 순서 정확성 우선 분석 시작...", file=sys.stderr)
+    session_prefix = f"[{session_id}] " if session_id else ""
+    print(f"{session_prefix}키워드 '{keyword}' 순서 정확성 우선 분석 시작...", file=sys.stderr)
     
     try:
         # 네이버 뷰 탭에서 정확한 순서로 블로그 추출
@@ -706,10 +707,11 @@ def create_empty_result(keyword):
     }
 
 if __name__ == "__main__":
-    if len(sys.argv) != 2:
-        print("사용법: python order_fixed_analyzer.py <키워드>", file=sys.stderr)
+    if len(sys.argv) < 2 or len(sys.argv) > 3:
+        print("사용법: python order_fixed_analyzer.py <키워드> [세션ID]", file=sys.stderr)
         sys.exit(1)
     
     keyword = sys.argv[1]
-    result = analyze_keyword_with_correct_order(keyword)
+    session_id = sys.argv[2] if len(sys.argv) == 3 else None
+    result = analyze_keyword_with_correct_order(keyword, session_id)
     print(json.dumps(result, ensure_ascii=False, indent=2))

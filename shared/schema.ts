@@ -24,6 +24,25 @@ export const columns = pgTable("columns", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
+// 사업체 프로필 테이블
+export const businessProfiles = pgTable("business_profiles", {
+  id: serial("id").primaryKey(),
+  writerName: text("writer_name"),
+  businessName: text("business_name"),
+  position: text("position"),
+  experience: text("experience"),
+  achievements: text("achievements"),
+  specialties: text("specialties"),
+  differentiators: text("differentiators"),
+  credentials: text("credentials"),
+  contact: text("contact"),
+  description: text("description"),
+  story: text("story"),
+  writingStyle: text("writing_style"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
 export const businessProfileSchema = z.object({
   writerName: z.string().optional(),
   businessName: z.string().optional(),
@@ -34,8 +53,9 @@ export const businessProfileSchema = z.object({
   differentiators: z.string().optional(),
   credentials: z.string().optional(),
   contact: z.string().optional(),
+  description: z.string().optional(),
   story: z.string().optional(),
-  writingStyle: z.string().optional(), // 말투/어투 필드 추가
+  writingStyle: z.string().optional(),
 });
 
 export const insertColumnSchema = createInsertSchema(columns).omit({
@@ -51,11 +71,18 @@ export const insertUserSchema = createInsertSchema(users).pick({
   password: true,
 });
 
+export const insertBusinessProfileSchema = createInsertSchema(businessProfiles).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
 export type InsertColumn = z.infer<typeof insertColumnSchema>;
 export type Column = typeof columns.$inferSelect;
-export type BusinessProfile = z.infer<typeof businessProfileSchema>;
+export type BusinessProfile = typeof businessProfiles.$inferSelect;
+export type InsertBusinessProfile = z.infer<typeof insertBusinessProfileSchema>;
 
 // 광고 소재 템플릿 스키마
 export const adTemplates = pgTable("ad_templates", {

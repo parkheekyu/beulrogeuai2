@@ -3,6 +3,7 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { generateAutoFillData, generateColumn, extractContent, researchContent } from "./services/gemini";
 import { generateAdContent } from "./services/openai";
+import { keywordQueue } from "./queue";
 import { insertColumnSchema } from "@shared/schema";
 import multer from "multer";
 import { z } from "zod";
@@ -368,7 +369,7 @@ ${validatedData.businessProfile?.differentiators || '차별화된 방법'}으로
     }
   });
 
-  // Keyword analysis endpoint (Hybrid approach: Web scraping + API)
+  // Keyword analysis endpoint with Queue system for scalability
   app.post("/api/analyze-keyword", async (req, res) => {
     try {
       const { keyword } = req.body;
@@ -377,54 +378,11 @@ ${validatedData.businessProfile?.differentiators || '차별화된 방법'}으로
         return res.status(400).json({ message: "키워드를 입력해주세요" });
       }
 
-      console.log(`키워드 분석 시작: ${keyword}`);
+      console.log(`키워드 분석 큐 추가: ${keyword}`);
 
-      // 순서 정확성 우선 Python 스크립트 실행
-      const { spawn } = await import('child_process');
-      const pythonProcess = spawn('python3', ['server/scripts/order_fixed_analyzer.py', keyword]);
-
-      let output = '';
-      let errorOutput = '';
-
-      pythonProcess.stdout.on('data', (data) => {
-        output += data.toString();
-      });
-
-      pythonProcess.stderr.on('data', (data) => {
-        errorOutput += data.toString();
-        console.log(`Python stderr: ${data}`);
-      });
-
-      pythonProcess.on('close', (code) => {
-        console.log(`Python process exited with code ${code}`);
-        
-        if (code === 0) {
-          try {
-            const result = JSON.parse(output);
-            res.json(result);
-          } catch (parseError) {
-            console.error('JSON 파싱 오류:', parseError);
-            res.status(500).json({ 
-              message: "결과 파싱 중 오류가 발생했습니다",
-              error: String(parseError) 
-            });
-          }
-        } else {
-          console.error('Python 스크립트 실행 오류:', errorOutput);
-          res.status(500).json({ 
-            message: "키워드 분석 중 오류가 발생했습니다",
-            error: errorOutput 
-          });
-        }
-      });
-
-      pythonProcess.on('error', (error) => {
-        console.error('Python 프로세스 오류:', error);
-        res.status(500).json({ 
-          message: "Python 스크립트 실행에 실패했습니다",
-          error: error.message 
-        });
-      });
+      // 큐 시스템 사용으로 동시성 제어
+      const result = await keywordQueue.enqueue(keyword.trim());
+      res.json(result);
 
     } catch (error) {
       console.error('키워드 분석 오류:', error);
@@ -432,6 +390,11 @@ ${validatedData.businessProfile?.differentiators || '차별화된 방법'}으로
         message: error instanceof Error ? error.message : "키워드 분석 중 오류가 발생했습니다" 
       });
     }
+  });
+
+  // Queue status endpoint for monitoring
+  app.get("/api/queue-status", (req, res) => {
+    res.json(keywordQueue.getQueueStatus());
   });
 
   // Ad creator AI command endpoint
@@ -543,6 +506,59 @@ ${validatedData.businessProfile?.differentiators || '차별화된 방법'}으로
     } catch (error) {
       console.error('광고 목록 조회 오류:', error);
       res.status(500).json({ message: "광고 목록을 가져오는 중 오류가 발생했습니다" });
+    }
+  });
+
+  // Business Profile Routes
+  app.get("/api/business-profiles", async (req, res) => {
+    try {
+      const profiles = await storage.getBusinessProfiles();
+      res.json(profiles);
+    } catch (error) {
+      console.error('사업체 프로필 조회 오류:', error);
+      res.status(500).json({ message: "사업체 프로필을 가져오는 중 오류가 발생했습니다" });
+    }
+  });
+
+  app.get("/api/business-profiles/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const profile = await storage.getBusinessProfile(id);
+      
+      if (!profile) {
+        return res.status(404).json({ message: "사업체 프로필을 찾을 수 없습니다" });
+      }
+      
+      res.json(profile);
+    } catch (error) {
+      console.error('사업체 프로필 조회 오류:', error);
+      res.status(500).json({ message: "사업체 프로필을 가져오는 중 오류가 발생했습니다" });
+    }
+  });
+
+  app.post("/api/business-profiles", async (req, res) => {
+    try {
+      const profile = await storage.createBusinessProfile(req.body);
+      res.json(profile);
+    } catch (error) {
+      console.error('사업체 프로필 생성 오류:', error);
+      res.status(500).json({ message: "사업체 프로필 생성 중 오류가 발생했습니다" });
+    }
+  });
+
+  app.put("/api/business-profiles/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const updated = await storage.updateBusinessProfile(id, req.body);
+      
+      if (!updated) {
+        return res.status(404).json({ message: "사업체 프로필을 찾을 수 없습니다" });
+      }
+      
+      res.json(updated);
+    } catch (error) {
+      console.error('사업체 프로필 수정 오류:', error);
+      res.status(500).json({ message: "사업체 프로필 수정 중 오류가 발생했습니다" });
     }
   });
 

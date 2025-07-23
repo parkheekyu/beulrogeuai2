@@ -106,6 +106,14 @@ Preferred communication style: Simple, everyday language.
 
 ## Recent Changes: Latest modifications
 
+- **2025-01-23**: 200명 동시 접속 대응 확장성 시스템 구축 완료
+  - PostgreSQL 데이터베이스 도입: 동시성 보장 및 데이터 영속성 확보
+  - 키워드 분석 큐 시스템 구현: 동시 최대 3개 처리, 네이버 요청 간 2초 간격 제어
+  - 사업체 프로필 데이터베이스 테이블 추가: businessProfiles 테이블과 완전한 CRUD API
+  - 세션 기반 충돌 방지: Python 스크립트 실행 시 고유 세션 ID로 프로세스 격리
+  - 큐 상태 모니터링: /api/queue-status 엔드포인트로 실시간 부하 확인 가능
+  - DatabaseStorage로 전환: 메모리 기반에서 PostgreSQL 기반 저장소로 완전 이전
+
 - **2025-01-23**: 사업체 프로필 확장 및 개인화 시스템 구축 완료
   - 말투/어투 필드 추가: 사업체별 고유한 글쓰기 스타일 정의 가능
   - 첨부지식 필드 추가: 전문 지식과 경험을 칼럼에 직접 활용
