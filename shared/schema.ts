@@ -1,15 +1,32 @@
-import { pgTable, text, serial, integer, boolean, timestamp, jsonb } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, integer, boolean, timestamp, jsonb, varchar, index } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
+// Session storage table for Replit Auth
+export const sessions = pgTable(
+  "sessions",
+  {
+    sid: varchar("sid").primaryKey(),
+    sess: jsonb("sess").notNull(),
+    expire: timestamp("expire").notNull(),
+  },
+  (table) => [index("IDX_session_expire").on(table.expire)],
+);
+
+// User storage table for Replit Auth
 export const users = pgTable("users", {
-  id: serial("id").primaryKey(),
-  username: text("username").notNull().unique(),
-  password: text("password").notNull(),
+  id: varchar("id").primaryKey().notNull(),
+  email: varchar("email").unique(),
+  firstName: varchar("first_name"),
+  lastName: varchar("last_name"),
+  profileImageUrl: varchar("profile_image_url"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
 });
 
 export const columns = pgTable("columns", {
   id: serial("id").primaryKey(),
+  userId: varchar("user_id").notNull().references(() => users.id),
   title: text("title").notNull(),
   content: text("content").notNull(),
   mainKeyword: text("main_keyword").notNull(),
@@ -27,6 +44,7 @@ export const columns = pgTable("columns", {
 // 사업체 프로필 테이블
 export const businessProfiles = pgTable("business_profiles", {
   id: serial("id").primaryKey(),
+  userId: varchar("user_id").notNull().references(() => users.id),
   writerName: text("writer_name"),
   businessName: text("business_name"),
   position: text("position"),
@@ -66,23 +84,11 @@ export const insertColumnSchema = createInsertSchema(columns).omit({
   businessProfile: businessProfileSchema.optional(),
 });
 
-export const insertUserSchema = createInsertSchema(users).pick({
-  username: true,
-  password: true,
-});
-
 export const insertBusinessProfileSchema = createInsertSchema(businessProfiles).omit({
   id: true,
   createdAt: true,
   updatedAt: true,
 });
-
-export type InsertUser = z.infer<typeof insertUserSchema>;
-export type User = typeof users.$inferSelect;
-export type InsertColumn = z.infer<typeof insertColumnSchema>;
-export type Column = typeof columns.$inferSelect;
-export type BusinessProfile = typeof businessProfiles.$inferSelect;
-export type InsertBusinessProfile = z.infer<typeof insertBusinessProfileSchema>;
 
 // 광고 소재 템플릿 스키마
 export const adTemplates = pgTable("ad_templates", {
@@ -100,6 +106,7 @@ export const adTemplates = pgTable("ad_templates", {
 // 사용자 생성 광고 소재 스키마
 export const adCreations = pgTable("ad_creations", {
   id: serial("id").primaryKey(),
+  userId: varchar("user_id").notNull().references(() => users.id),
   templateId: integer("template_id").references(() => adTemplates.id),
   title: text("title").notNull(),
   elements: jsonb("elements").notNull(), // 수정된 요소들
@@ -133,6 +140,7 @@ export const adTemplateSchema = z.object({
 });
 
 export const adCreationSchema = z.object({
+  userId: z.string(),
   templateId: z.number().optional(),
   title: z.string(),
   elements: z.array(z.object({
@@ -164,6 +172,13 @@ export const insertAdCreationSchema = createInsertSchema(adCreations).omit({
   createdAt: true,
 });
 
+// Type definitions
+export type UpsertUser = typeof users.$inferInsert;
+export type User = typeof users.$inferSelect;
+export type InsertColumn = z.infer<typeof insertColumnSchema>;
+export type Column = typeof columns.$inferSelect;
+export type BusinessProfile = typeof businessProfiles.$inferSelect;
+export type InsertBusinessProfile = z.infer<typeof insertBusinessProfileSchema>;
 export type AdTemplate = typeof adTemplates.$inferSelect;
 export type AdCreation = typeof adCreations.$inferSelect;
 export type InsertAdTemplate = z.infer<typeof insertAdTemplateSchema>;

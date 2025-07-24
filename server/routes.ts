@@ -4,9 +4,10 @@ import { storage } from "./storage";
 import { generateAutoFillData, generateColumn, extractContent, researchContent } from "./services/gemini";
 import { generateAdContent } from "./services/openai";
 import { keywordQueue } from "./queue";
-import { insertColumnSchema } from "@shared/schema";
+import { insertColumnSchema, insertBusinessProfileSchema } from "@shared/schema";
 import multer from "multer";
 import { z } from "zod";
+import { setupAuth, isAuthenticated } from "./replitAuth";
 
 interface MulterRequest extends Request {
   file?: Express.Multer.File;
@@ -27,8 +28,22 @@ const upload = multer({
 });
 
 export async function registerRoutes(app: Express): Promise<Server> {
+  // Auth middleware setup
+  await setupAuth(app);
+  
+  // Auth routes
+  app.get('/api/auth/user', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const user = await storage.getUser(userId);
+      res.json(user);
+    } catch (error) {
+      console.error("Error fetching user:", error);
+      res.status(500).json({ message: "Failed to fetch user" });
+    }
+  });
   // AI Auto-fill endpoint
-  app.post("/api/ai/autofill", async (req, res) => {
+  app.post("/api/ai/autofill", isAuthenticated, async (req: any, res) => {
     try {
       const { keyword } = req.body;
       
@@ -79,9 +94,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Column generation endpoint
-  app.post("/api/columns/generate", async (req, res) => {
+  app.post("/api/columns/generate", isAuthenticated, async (req: any, res) => {
     try {
-      const validatedData = insertColumnSchema.parse(req.body);
+      const userId = req.user.claims.sub;
+      const validatedData = insertColumnSchema.parse({ ...req.body, userId });
       
       // Generate column content using AI or fallback
       let columnContent: string;
@@ -209,7 +225,7 @@ ${validatedData.businessProfile?.differentiators || '차별화된 방법'}으로
   });
 
   // Content research endpoint
-  app.post("/api/research-content", async (req, res) => {
+  app.post("/api/research-content", isAuthenticated, async (req: any, res) => {
     try {
       const { topic, subtitles, targetAudience, problem, category, businessProfile } = req.body;
       
@@ -236,7 +252,7 @@ ${validatedData.businessProfile?.differentiators || '차별화된 방법'}으로
   });
 
   // Content extraction endpoint
-  app.post("/api/content/extract", async (req, res) => {
+  app.post("/api/content/extract", isAuthenticated, async (req: any, res) => {
     try {
       const { query } = req.body;
       
@@ -290,7 +306,7 @@ ${validatedData.businessProfile?.differentiators || '차별화된 방법'}으로
   });
 
   // PDF upload endpoint
-  app.post("/api/pdf/upload", upload.single('pdf'), async (req: MulterRequest, res) => {
+  app.post("/api/pdf/upload", isAuthenticated, upload.single('pdf'), async (req: MulterRequest, res) => {
     try {
       if (!req.file) {
         return res.status(400).json({ message: "PDF 파일을 선택해주세요" });
@@ -312,10 +328,10 @@ ${validatedData.businessProfile?.differentiators || '차별화된 방법'}으로
   });
 
   // Get user columns
-  app.get("/api/columns", async (req, res) => {
+  app.get("/api/columns", isAuthenticated, async (req: any, res) => {
     try {
-      // For now, get all columns since we don't have user authentication
-      const columns = await storage.getUserColumns(1);
+      const userId = req.user.claims.sub;
+      const columns = await storage.getUserColumns(userId);
       res.json(columns);
     } catch (error) {
       console.error('Get columns error:', error);
@@ -324,7 +340,7 @@ ${validatedData.businessProfile?.differentiators || '차별화된 방법'}으로
   });
 
   // Ad generation endpoint with image upload support
-  app.post("/api/ads/generate", upload.single('referenceImage'), async (req, res) => {
+  app.post("/api/ads/generate", isAuthenticated, upload.single('referenceImage'), async (req: any, res) => {
     try {
       const adData = req.body;
       const referenceImageFile = (req as MulterRequest).file;
@@ -370,7 +386,7 @@ ${validatedData.businessProfile?.differentiators || '차별화된 방법'}으로
   });
 
   // Keyword analysis endpoint with Queue system for scalability
-  app.post("/api/analyze-keyword", async (req, res) => {
+  app.post("/api/analyze-keyword", isAuthenticated, async (req: any, res) => {
     try {
       const { keyword } = req.body;
       
@@ -393,12 +409,12 @@ ${validatedData.businessProfile?.differentiators || '차별화된 방법'}으로
   });
 
   // Queue status endpoint for monitoring
-  app.get("/api/queue-status", (req, res) => {
+  app.get("/api/queue-status", isAuthenticated, (req: any, res) => {
     res.json(keywordQueue.getQueueStatus());
   });
 
   // Ad creator AI command endpoint
-  app.post("/api/ads/ai-command", async (req, res) => {
+  app.post("/api/ads/ai-command", isAuthenticated, async (req: any, res) => {
     try {
       const { command, elements, backgroundColor, backgroundImage } = req.body;
       
@@ -469,8 +485,9 @@ ${validatedData.businessProfile?.differentiators || '차별화된 방법'}으로
   });
 
   // Ad creation save endpoint
-  app.post("/api/ads/save", async (req, res) => {
+  app.post("/api/ads/save", isAuthenticated, async (req: any, res) => {
     try {
+      const userId = req.user.claims.sub;
       const { title, elements, backgroundColor, backgroundImage, templateId } = req.body;
       
       if (!title || !elements) {
@@ -479,6 +496,7 @@ ${validatedData.businessProfile?.differentiators || '차별화된 방법'}으로
 
       // Save to storage
       const savedAd = await storage.createAdCreation({
+        userId,
         title,
         elements,
         backgroundColor: backgroundColor || "#ffffff",
@@ -499,9 +517,10 @@ ${validatedData.businessProfile?.differentiators || '차별화된 방법'}으로
   });
 
   // Get saved ads
-  app.get("/api/ads", async (req, res) => {
+  app.get("/api/ads", isAuthenticated, async (req: any, res) => {
     try {
-      const ads = await storage.getUserAdCreations(1); // 임시로 user id 1 사용
+      const userId = req.user.claims.sub;
+      const ads = await storage.getUserAdCreations(userId);
       res.json(ads);
     } catch (error) {
       console.error('광고 목록 조회 오류:', error);
@@ -510,9 +529,10 @@ ${validatedData.businessProfile?.differentiators || '차별화된 방법'}으로
   });
 
   // Business Profile Routes
-  app.get("/api/business-profiles", async (req, res) => {
+  app.get("/api/business-profiles", isAuthenticated, async (req: any, res) => {
     try {
-      const profiles = await storage.getBusinessProfiles();
+      const userId = req.user.claims.sub;
+      const profiles = await storage.getUserBusinessProfiles(userId);
       res.json(profiles);
     } catch (error) {
       console.error('사업체 프로필 조회 오류:', error);
@@ -520,7 +540,7 @@ ${validatedData.businessProfile?.differentiators || '차별화된 방법'}으로
     }
   });
 
-  app.get("/api/business-profiles/:id", async (req, res) => {
+  app.get("/api/business-profiles/:id", isAuthenticated, async (req: any, res) => {
     try {
       const id = parseInt(req.params.id);
       const profile = await storage.getBusinessProfile(id);
@@ -529,6 +549,12 @@ ${validatedData.businessProfile?.differentiators || '차별화된 방법'}으로
         return res.status(404).json({ message: "사업체 프로필을 찾을 수 없습니다" });
       }
       
+      // Check if profile belongs to user
+      const userId = req.user.claims.sub;
+      if (profile.userId !== userId) {
+        return res.status(403).json({ message: "접근 권한이 없습니다" });
+      }
+      
       res.json(profile);
     } catch (error) {
       console.error('사업체 프로필 조회 오류:', error);
@@ -536,25 +562,40 @@ ${validatedData.businessProfile?.differentiators || '차별화된 방법'}으로
     }
   });
 
-  app.post("/api/business-profiles", async (req, res) => {
+  app.post("/api/business-profiles", isAuthenticated, async (req: any, res) => {
     try {
-      const profile = await storage.createBusinessProfile(req.body);
+      const userId = req.user.claims.sub;
+      const validatedData = insertBusinessProfileSchema.parse({ ...req.body, userId });
+      const profile = await storage.createBusinessProfile(validatedData);
       res.json(profile);
     } catch (error) {
       console.error('사업체 프로필 생성 오류:', error);
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ 
+          message: "입력 데이터가 올바르지 않습니다",
+          errors: error.errors 
+        });
+      }
       res.status(500).json({ message: "사업체 프로필 생성 중 오류가 발생했습니다" });
     }
   });
 
-  app.put("/api/business-profiles/:id", async (req, res) => {
+  app.put("/api/business-profiles/:id", isAuthenticated, async (req: any, res) => {
     try {
       const id = parseInt(req.params.id);
-      const updated = await storage.updateBusinessProfile(id, req.body);
+      const userId = req.user.claims.sub;
       
-      if (!updated) {
+      // Check if profile exists and belongs to user
+      const existingProfile = await storage.getBusinessProfile(id);
+      if (!existingProfile) {
         return res.status(404).json({ message: "사업체 프로필을 찾을 수 없습니다" });
       }
       
+      if (existingProfile.userId !== userId) {
+        return res.status(403).json({ message: "접근 권한이 없습니다" });
+      }
+      
+      const updated = await storage.updateBusinessProfile(id, req.body);
       res.json(updated);
     } catch (error) {
       console.error('사업체 프로필 수정 오류:', error);
