@@ -18,11 +18,10 @@ import {
 } from "lucide-react";
 
 const menuItems = [
-  { path: "/", label: "홈", icon: Settings },
+  { path: "/business-profile", label: "사업체 프로필", icon: User },
+  { path: "/keyword-analyzer", label: "키워드 분석기", icon: Target },
   { path: "/column-generator", label: "칼럼 생성", icon: FileText },
-  { path: "/business-profile", label: "사업체 관리", icon: User },
   { path: "/copy-generator", label: "카피 생성", icon: Copy },
-  { path: "/keyword-analyzer", label: "키워드 분석", icon: Target },
 ];
 
 export default function Sidebar() {

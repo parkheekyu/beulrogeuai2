@@ -36,12 +36,11 @@ function RouterInner() {
     <div className="flex h-screen overflow-hidden bg-slate-50">
       <Sidebar />
       <Switch>
-        <Route path="/" component={Home} />
-        <Route path="/column-generator" component={ColumnGenerator} />
+        <Route path="/" component={BusinessProfile} />
         <Route path="/business-profile" component={BusinessProfile} />
-        <Route path="/copy-generator" component={CopyGenerator} />
         <Route path="/keyword-analyzer" component={KeywordAnalyzer} />
-
+        <Route path="/column-generator" component={ColumnGenerator} />
+        <Route path="/copy-generator" component={CopyGenerator} />
         <Route component={NotFound} />
       </Switch>
     </div>
