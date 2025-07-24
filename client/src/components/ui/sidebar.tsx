@@ -18,14 +18,11 @@ import {
 } from "lucide-react";
 
 const menuItems = [
-  { path: "/", label: "대시보드", icon: Settings },
+  { path: "/", label: "홈", icon: Settings },
   { path: "/column-generator", label: "칼럼 생성", icon: FileText },
   { path: "/business-profile", label: "사업체 관리", icon: User },
   { path: "/copy-generator", label: "카피 생성", icon: Copy },
   { path: "/keyword-analyzer", label: "키워드 분석", icon: Target },
-  { path: "/ad-creator", label: "광고 제작", icon: Zap },
-  { path: "/blog-writer", label: "블로그 작성", icon: Edit },
-  { path: "/seo-optimizer", label: "SEO 최적화", icon: TrendingUp },
 ];
 
 export default function Sidebar() {
@@ -81,8 +78,8 @@ export default function Sidebar() {
             return (
               <li key={item.path}>
                 <Link href={item.path}>
-                  <a
-                    className={`flex items-center space-x-3 px-4 py-3 rounded-lg transition-colors ${
+                  <div
+                    className={`flex items-center space-x-3 px-4 py-3 rounded-lg transition-colors cursor-pointer ${
                       isActive
                         ? "bg-blue-50 text-blue-700 border-r-2 border-blue-700"
                         : "text-gray-600 hover:bg-gray-50 hover:text-gray-800"
@@ -90,7 +87,7 @@ export default function Sidebar() {
                   >
                     <Icon className="h-5 w-5" />
                     <span className="font-medium">{item.label}</span>
-                  </a>
+                  </div>
                 </Link>
               </li>
             );

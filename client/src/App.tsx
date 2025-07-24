@@ -11,9 +11,7 @@ import ColumnGenerator from "@/pages/column-generator";
 import BusinessProfile from "@/pages/business-profile";
 import CopyGenerator from "@/pages/copy-generator";
 import KeywordAnalyzer from "@/pages/keyword-analyzer";
-import AdCreator from "@/pages/ad-creator";
-import BlogWriter from "@/pages/blog-writer";
-import SeoOptimizer from "@/pages/seo-optimizer";
+
 import NotFound from "@/pages/not-found";
 
 function RouterInner() {
@@ -43,9 +41,7 @@ function RouterInner() {
         <Route path="/business-profile" component={BusinessProfile} />
         <Route path="/copy-generator" component={CopyGenerator} />
         <Route path="/keyword-analyzer" component={KeywordAnalyzer} />
-        <Route path="/ad-creator" component={AdCreator} />
-        <Route path="/blog-writer" component={BlogWriter} />
-        <Route path="/seo-optimizer" component={SeoOptimizer} />
+
         <Route component={NotFound} />
       </Switch>
     </div>
