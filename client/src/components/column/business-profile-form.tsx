@@ -1,18 +1,18 @@
-import { Building } from "lucide-react";
+import { Building, RefreshCw } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
-import { RefreshCw } from "lucide-react";
 import type { BusinessProfile } from "@/lib/types";
-import { useState, useEffect } from "react";
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 
 interface SavedProfile extends BusinessProfile {
-  id: string;
+  id: number;
   name: string;
-  createdAt: Date;
+  createdAt: string;
 }
 
 interface BusinessProfileFormProps {
@@ -21,30 +21,28 @@ interface BusinessProfileFormProps {
 }
 
 export default function BusinessProfileForm({ profile, onChange }: BusinessProfileFormProps) {
-  const [savedProfiles, setSavedProfiles] = useState<SavedProfile[]>([]);
-  const [selectedProfileId, setSelectedProfileId] = useState<string>("");
+  const [selectedProfileId, setSelectedProfileId] = useState<number | null>(null);
 
-  // 저장된 프로필 로드
-  useEffect(() => {
-    const saved = localStorage.getItem('businessProfiles');
-    if (saved) {
-      try {
-        const profiles = JSON.parse(saved);
-        setSavedProfiles(profiles);
-      } catch (error) {
-        console.error('Failed to load saved profiles:', error);
-      }
-    }
-  }, []);
+  // 사업체 프로필 목록 조회
+  const { data: savedProfiles = [], isLoading } = useQuery({
+    queryKey: ["/api/business-profiles"],
+  });
 
   // 프로필 선택 시 자동 채우기
-  const loadProfile = (profileId: string) => {
+  const loadProfile = (profileId: number) => {
     const selectedProfile = savedProfiles.find(p => p.id === profileId);
     if (selectedProfile) {
-      Object.keys(profile).forEach(key => {
-        const typedKey = key as keyof BusinessProfile;
-        onChange(typedKey, selectedProfile[typedKey] || '');
-      });
+      onChange('writerName', selectedProfile.writerName || '');
+      onChange('businessName', selectedProfile.businessName || '');
+      onChange('position', selectedProfile.position || '');
+      onChange('experience', selectedProfile.experience || '');
+      onChange('achievements', selectedProfile.achievements || '');
+      onChange('specialties', selectedProfile.specialties || '');
+      onChange('differentiators', selectedProfile.differentiators || '');
+      onChange('credentials', selectedProfile.credentials || '');
+      onChange('contact', selectedProfile.contact || '');
+      onChange('story', selectedProfile.story || '');
+      onChange('writingStyle', selectedProfile.writingStyle || '');
       setSelectedProfileId(profileId);
     }
   };
@@ -59,7 +57,7 @@ export default function BusinessProfileForm({ profile, onChange }: BusinessProfi
       </CardHeader>
       <CardContent>
         {/* Profile Selection */}
-        {savedProfiles.length > 0 && (
+        {!isLoading && savedProfiles.length > 0 && (
           <div className="mb-6 p-4 bg-blue-50 rounded-lg border border-blue-200">
             <div className="flex items-center justify-between mb-3">
               <Label className="text-sm font-medium">저장된 프로필 불러오기</Label>
@@ -67,24 +65,27 @@ export default function BusinessProfileForm({ profile, onChange }: BusinessProfi
                 variant="outline"
                 size="sm"
                 onClick={() => {
-                  setSelectedProfileId("");
+                  setSelectedProfileId(null);
                   // 현재 선택된 프로필 새로고침
                   if (selectedProfileId) {
                     loadProfile(selectedProfileId);
                   }
                 }}
               >
-                <RefreshCw className="w-3 h-3 mr-2" />
+                <RefreshCw className="h-4 w-4 mr-1" />
                 새로고침
               </Button>
             </div>
-            <Select value={selectedProfileId} onValueChange={loadProfile}>
+            <Select 
+              value={selectedProfileId?.toString() || ""} 
+              onValueChange={(value) => loadProfile(parseInt(value))}
+            >
               <SelectTrigger>
                 <SelectValue placeholder="프로필을 선택하세요" />
               </SelectTrigger>
               <SelectContent>
-                {savedProfiles.map((savedProfile) => (
-                  <SelectItem key={savedProfile.id} value={savedProfile.id}>
+                {savedProfiles.map(savedProfile => (
+                  <SelectItem key={savedProfile.id} value={savedProfile.id.toString()}>
                     {savedProfile.name} - {savedProfile.businessName}
                   </SelectItem>
                 ))}
@@ -131,11 +132,11 @@ export default function BusinessProfileForm({ profile, onChange }: BusinessProfi
           </div>
 
           <div className="md:col-span-2">
-            <Label>경력</Label>
+            <Label>경력사항</Label>
             <Textarea
               value={profile.experience}
               onChange={(e) => onChange('experience', e.target.value)}
-              placeholder="20여 년간 스피치를 연구하며 약 1만 명의 수강생분들과 함께 했습니다"
+              placeholder="15년간 스피치 전문교육, 1000명 이상 지도"
               rows={2}
             />
           </div>
@@ -145,56 +146,57 @@ export default function BusinessProfileForm({ profile, onChange }: BusinessProfi
             <Textarea
               value={profile.achievements}
               onChange={(e) => onChange('achievements', e.target.value)}
-              placeholder="최근 5년간 95.5%라는 만족도를 보이며, 강남지역에서 압도적인 인기를 얻고 있습니다"
+              placeholder="95% 이상 만족도, 취업면접 합격률 90%"
               rows={2}
             />
           </div>
 
           <div className="md:col-span-2">
-            <Label>전문 분야</Label>
-            <Input
+            <Label>전문분야</Label>
+            <Textarea
               value={profile.specialties}
               onChange={(e) => onChange('specialties', e.target.value)}
-              placeholder="발표불안 극복, 스피치 교육, 보이스 트레이닝, 면접 코칭"
+              placeholder="발표불안, 면접 스피치, 비즈니스 커뮤니케이션"
+              rows={2}
             />
           </div>
 
           <div className="md:col-span-2">
-            <Label>차별화 포인트</Label>
+            <Label>차별화 요소</Label>
             <Textarea
               value={profile.differentiators}
               onChange={(e) => onChange('differentiators', e.target.value)}
-              placeholder="심리학 기반 접근법으로 근본적인 해결책 제시, 1:1 맞춤형 코칭 시스템"
+              placeholder="개인 맞춤형 1:1 코칭, 실전 중심 커리큘럼"
               rows={2}
             />
           </div>
 
-          <div className="md:col-span-2">
+          <div>
             <Label>자격증/인증</Label>
             <Input
               value={profile.credentials}
               onChange={(e) => onChange('credentials', e.target.value)}
-              placeholder="스피치 지도사 1급, 심리상담사 2급, NLP 전문가"
+              placeholder="스피치 지도사 1급, 커뮤니케이션 전문가"
             />
           </div>
 
           <div className="md:col-span-2">
-            <Label>스토리텔링</Label>
+            <Label>개인 스토리</Label>
             <Textarea
-              value={profile.story || ''}
+              value={profile.story}
               onChange={(e) => onChange('story', e.target.value)}
-              placeholder="예: 저 역시 20년 전, 처음 강단에 섰을 때를 생생히 기억합니다. 다리는 후들거리고, 목소리는 떨리고, 머릿속은 하얘졌죠. 그때의 저와 지금의 제가 다른 점이 있다면, 단지 그 불안을 다루는 방법을 알게 되었다는 것뿐입니다."
-              rows={4}
+              placeholder="처음 발표를 두려워했던 학생이 당당하게 프레젠테이션하는 모습을 보며..."
+              rows={3}
             />
           </div>
 
           <div className="md:col-span-2">
             <Label>말투/어투</Label>
             <Textarea
-              value={profile.writingStyle || ''}
+              value={profile.writingStyle}
               onChange={(e) => onChange('writingStyle', e.target.value)}
-              placeholder="구체적인 예시를 작성해주세요 (예: '여러분, 오늘은 함께 이야기해볼까요?', '정말 중요한 포인트입니다', '제 경험상 말씀드리면', '실제로 많은 분들이 이런 고민을 하시더라고요')"
-              rows={4}
+              placeholder="예: 친근하고 따뜻한 어조로, 전문적이지만 쉽게 설명하는 스타일"
+              rows={2}
             />
           </div>
         </div>

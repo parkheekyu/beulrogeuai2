@@ -480,21 +480,15 @@ export default function BusinessProfilePage() {
                   <Label htmlFor="writingStyle" className="text-sm font-medium text-gray-700">
                     말투/어투
                   </Label>
-                  <Select 
-                    value={currentProfile.writingStyle} 
-                    onValueChange={(value) => updateProfileField('writingStyle', value)}
+                  <Textarea
+                    id="writingStyle"
+                    value={currentProfile.writingStyle}
+                    onChange={(e) => updateProfileField('writingStyle', e.target.value)}
+                    placeholder="예: 친근하고 따뜻한 어조로, 전문적이지만 쉽게 설명하는 스타일"
                     disabled={!isEditing && selectedProfileId !== null}
-                  >
-                    <SelectTrigger className="mt-1">
-                      <SelectValue placeholder="글쓰기 스타일을 선택하세요" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="친근한 반말">친근한 반말 (편안하고 친근한 느낌)</SelectItem>
-                      <SelectItem value="정중한 존댓말">정중한 존댓말 (전문적이고 정중한 느낌)</SelectItem>
-                      <SelectItem value="전문가 어조">전문가 어조 (권위있고 신뢰감 있는 느낌)</SelectItem>
-                      <SelectItem value="상담사 어조">상담사 어조 (따뜻하고 공감하는 느낌)</SelectItem>
-                    </SelectContent>
-                  </Select>
+                    className="mt-1"
+                    rows={2}
+                  />
                 </div>
 
                 {(isEditing || selectedProfileId === null) && (
