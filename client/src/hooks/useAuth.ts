@@ -4,7 +4,8 @@ export function useAuth() {
   const { data: user, isLoading, error } = useQuery({
     queryKey: ["/api/auth/user"],
     retry: false,
-    staleTime: 5 * 60 * 1000, // 5 minutes
+    staleTime: 0, // 캐시 사용하지 않고 항상 최신 상태 확인
+    refetchOnWindowFocus: true,
   });
 
   return {

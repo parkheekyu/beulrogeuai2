@@ -36,9 +36,10 @@ export default function Sidebar() {
       return await res.json();
     },
     onSuccess: () => {
-      // 인증 관련 쿼리 무효화하여 즉시 리렌더링 트리거
+      // 즉시 인증 상태를 무효화하고 다시 로드
+      queryClient.setQueryData(["/api/auth/user"], null);
       queryClient.invalidateQueries({ queryKey: ["/api/auth/user"] });
-      queryClient.clear();
+      queryClient.refetchQueries({ queryKey: ["/api/auth/user"] });
       toast({
         title: "로그아웃 완료",
         description: "안전하게 로그아웃되었습니다.",
