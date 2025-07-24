@@ -80,6 +80,7 @@ export const businessProfileSchema = z.object({
 export const insertColumnSchema = createInsertSchema(columns).omit({
   id: true,
   createdAt: true,
+  content: true, // 서버에서 AI로 생성되므로 클라이언트 요청에서 제외
 }).extend({
   businessProfile: businessProfileSchema.optional(),
 });
