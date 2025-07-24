@@ -1,140 +1,154 @@
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Sparkles, BarChart3, FileText, Megaphone, TrendingUp, Users } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { Card, CardContent } from "@/components/ui/card";
+import { useToast } from "@/hooks/use-toast";
+import { Eye, EyeOff } from "lucide-react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { apiRequest } from "@/lib/queryClient";
 
 export default function Landing() {
+  const [email, setEmail] = useState("");
+  const [name, setName] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+
+  const loginMutation = useMutation({
+    mutationFn: async ({ email, name }: { email: string; name: string }) => {
+      return await apiRequest("/api/auth/login", {
+        method: "POST",
+        body: JSON.stringify({ email, name })
+      });
+    },
+    onSuccess: (data) => {
+      if (data.success) {
+        queryClient.invalidateQueries({ queryKey: ["/api/auth/user"] });
+        toast({
+          title: "로그인 성공",
+          description: `안녕하세요, ${data.user.name}님!`,
+        });
+        // 페이지가 자동으로 홈으로 리다이렉트됩니다
+      }
+    },
+    onError: (error: any) => {
+      toast({
+        title: "로그인 실패",
+        description: error.message || "로그인 중 오류가 발생했습니다",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    
+    if (!email.trim()) {
+      toast({
+        title: "이메일을 입력하세요",
+        description: "올바른 이메일 주소를 입력해주세요",
+        variant: "destructive",
+      });
+      return;
+    }
+    
+    if (!name.trim()) {
+      toast({
+        title: "이름을 입력하세요",
+        description: "이름을 입력해주세요",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    loginMutation.mutate({ email: email.trim(), name: name.trim() });
+  };
+
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 dark:from-gray-900 dark:to-gray-800">
-      {/* Header */}
-      <header className="border-b bg-white/80 backdrop-blur-sm dark:bg-gray-900/80">
-        <div className="container mx-auto px-4 py-4 flex justify-between items-center">
-          <div className="flex items-center space-x-2">
-            <Sparkles className="h-8 w-8 text-blue-600" />
-            <h1 className="text-2xl font-bold text-gray-900 dark:text-white">AI 마케팅 툴</h1>
-          </div>
-          <Button onClick={() => window.location.href = '/api/login'}>
-            로그인
-          </Button>
-        </div>
-      </header>
-
-      {/* Hero Section */}
-      <section className="py-20 px-4">
-        <div className="container mx-auto text-center">
-          <h2 className="text-5xl font-bold text-gray-900 dark:text-white mb-6">
-            학원 원장님을 위한<br />
-            <span className="text-blue-600">올인원 AI 마케팅 솔루션</span>
-          </h2>
-          <p className="text-xl text-gray-600 dark:text-gray-300 mb-8 max-w-3xl mx-auto">
-            네이버 수준의 키워드 분석부터 AI 칼럼 생성, 광고 소재 제작까지
-            모든 마케팅 업무를 하나의 플랫폼에서 해결하세요
-          </p>
-          <Button 
-            size="lg" 
-            className="bg-blue-600 hover:bg-blue-700 text-white px-8 py-3 text-lg"
-            onClick={() => window.location.href = '/api/login'}
-          >
-            지금 시작하기
-          </Button>
-        </div>
-      </section>
-
-      {/* Features Section */}
-      <section className="py-16 px-4 bg-white dark:bg-gray-900">
-        <div className="container mx-auto">
-          <h3 className="text-3xl font-bold text-center text-gray-900 dark:text-white mb-12">
-            핵심 기능
-          </h3>
-          <div className="grid md:grid-cols-3 gap-8">
-            <Card>
-              <CardHeader>
-                <BarChart3 className="h-12 w-12 text-blue-600 mb-4" />
-                <CardTitle>네이버급 키워드 분석</CardTitle>
-                <CardDescription>
-                  검색의도 분석, 형태소 분석, TF-IDF 스코어링으로 정교한 키워드 전략 수립
-                </CardDescription>
-              </CardHeader>
-            </Card>
-
-            <Card>
-              <CardHeader>
-                <FileText className="h-12 w-12 text-green-600 mb-4" />
-                <CardTitle>AI 칼럼 자동 생성</CardTitle>
-                <CardDescription>
-                  사업체 프로필과 키워드 분석을 기반으로 SEO 최적화된 고품질 칼럼 자동 생성
-                </CardDescription>
-              </CardHeader>
-            </Card>
-
-            <Card>
-              <CardHeader>
-                <Megaphone className="h-12 w-12 text-purple-600 mb-4" />
-                <CardTitle>광고 소재 제작</CardTitle>
-                <CardDescription>
-                  AI 명령어로 쉽고 빠른 광고 소재 제작 및 다양한 플랫폼 최적화
-                </CardDescription>
-              </CardHeader>
-            </Card>
-
-            <Card>
-              <CardHeader>
-                <TrendingUp className="h-12 w-12 text-orange-600 mb-4" />
-                <CardTitle>콘텐츠 트렌드 분석</CardTitle>
-                <CardDescription>
-                  시장 동향과 경쟁사 분석을 통한 콘텐츠 아이디어 자동 추천
-                </CardDescription>
-              </CardHeader>
-            </Card>
-
-            <Card>
-              <CardHeader>
-                <Users className="h-12 w-12 text-red-600 mb-4" />
-                <CardTitle>사업체 프로필 관리</CardTitle>
-                <CardDescription>
-                  개별 로그인으로 사업체 정보를 안전하게 관리하고 모든 서비스에 활용
-                </CardDescription>
-              </CardHeader>
-            </Card>
-
-            <Card>
-              <CardHeader>
-                <Sparkles className="h-12 w-12 text-indigo-600 mb-4" />
-                <CardTitle>200명 동시 접속 지원</CardTitle>
-                <CardDescription>
-                  큐 시스템과 세션 격리로 안정적인 대용량 서비스 제공
-                </CardDescription>
-              </CardHeader>
-            </Card>
+    <div className="min-h-screen bg-gray-100 flex items-center justify-center p-4">
+      <div className="w-full max-w-md">
+        {/* Logo Section */}
+        <div className="text-center mb-8">
+          <div className="w-20 h-20 bg-yellow-400 rounded-full mx-auto mb-4 flex items-center justify-center">
+            <div className="w-12 h-12 bg-yellow-500 rounded-full relative">
+              <div className="absolute top-1 right-1 w-3 h-3 bg-yellow-600 rounded-full"></div>
+              <div className="absolute bottom-2 left-2 w-2 h-2 bg-yellow-600 rounded-full"></div>
+            </div>
           </div>
         </div>
-      </section>
 
-      {/* CTA Section */}
-      <section className="py-20 px-4 bg-blue-600">
-        <div className="container mx-auto text-center">
-          <h3 className="text-3xl font-bold text-white mb-6">
-            지금 바로 시작해보세요
-          </h3>
-          <p className="text-xl text-blue-100 mb-8">
-            무료로 시작하여 AI 마케팅의 강력함을 경험해보세요
-          </p>
-          <Button 
-            size="lg" 
-            variant="secondary"
-            className="px-8 py-3 text-lg"
-            onClick={() => window.location.href = '/api/login'}
-          >
-            무료 시작하기
-          </Button>
-        </div>
-      </section>
+        {/* Login Card */}
+        <Card className="shadow-lg border-0">
+          <CardContent className="p-8">
+            <form onSubmit={handleSubmit} className="space-y-6">
+              {/* Email Input */}
+              <div>
+                <Input
+                  type="email"
+                  placeholder="이메일"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className="h-12 text-base bg-blue-50 border-0 placeholder:text-gray-500"
+                  disabled={loginMutation.isPending}
+                />
+              </div>
 
-      {/* Footer */}
-      <footer className="bg-gray-900 text-white py-8 px-4">
-        <div className="container mx-auto text-center">
-          <p>&copy; 2025 AI 마케팅 툴. All rights reserved.</p>
+              {/* Name Input */}
+              <div className="relative">
+                <Input
+                  type="text"
+                  placeholder="이름"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  className="h-12 text-base bg-blue-50 border-0 placeholder:text-gray-500 pr-12"
+                  disabled={loginMutation.isPending}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                >
+                  {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+                </button>
+              </div>
+
+              {/* Login Button */}
+              <Button
+                type="submit"
+                className="w-full h-12 bg-teal-500 hover:bg-teal-600 text-white text-base font-medium rounded-md"
+                disabled={loginMutation.isPending}
+              >
+                {loginMutation.isPending ? "로그인 중..." : "로그인"}
+              </Button>
+            </form>
+
+            {/* Social Login Placeholder */}
+            <div className="mt-6 flex justify-center space-x-4">
+              <div className="w-10 h-10 bg-yellow-400 rounded-md flex items-center justify-center">
+                <span className="text-white font-bold text-sm">K</span>
+              </div>
+              <div className="w-10 h-10 bg-green-500 rounded-md flex items-center justify-center">
+                <span className="text-white font-bold text-sm">N</span>
+              </div>
+              <div className="w-10 h-10 bg-blue-500 rounded-md flex items-center justify-center">
+                <span className="text-white font-bold text-sm">G</span>
+              </div>
+            </div>
+
+            {/* Sign Up Link */}
+            <div className="text-center mt-6">
+              <button className="text-sm text-gray-600 hover:text-gray-800">
+                회원가입
+              </button>
+            </div>
+          </CardContent>
+        </Card>
+
+        <div className="text-center mt-8">
+          <h1 className="text-2xl font-bold text-gray-800 mb-2">AI 마케팅 솔루션</h1>
+          <p className="text-sm text-gray-600">이메일과 이름만으로 간편하게 시작하세요</p>
         </div>
-      </footer>
+      </div>
     </div>
   );
 }

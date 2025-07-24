@@ -175,6 +175,8 @@ export const insertAdCreationSchema = createInsertSchema(adCreations).omit({
 // Type definitions
 export type UpsertUser = typeof users.$inferInsert;
 export type User = typeof users.$inferSelect;
+export type InsertUser = typeof users.$inferInsert;
+export type UpdateUser = Partial<Omit<InsertUser, 'id' | 'createdAt'>>;
 export type InsertColumn = z.infer<typeof insertColumnSchema>;
 export type Column = typeof columns.$inferSelect;
 export type BusinessProfile = typeof businessProfiles.$inferSelect;
