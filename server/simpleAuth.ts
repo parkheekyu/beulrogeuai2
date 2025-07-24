@@ -4,10 +4,17 @@ import connectPg from "connect-pg-simple";
 import { storage } from "./storage";
 import { z } from "zod";
 
-// 간단한 로그인 스키마
+// 로그인 스키마
 const loginSchema = z.object({
   email: z.string().email("올바른 이메일 주소를 입력하세요"),
-  name: z.string().min(1, "이름을 입력하세요").max(50, "이름은 50자 이하로 입력하세요")
+  password: z.string().min(1, "비밀번호를 입력하세요")
+});
+
+// 회원가입 스키마
+const signupSchema = z.object({
+  email: z.string().email("올바른 이메일 주소를 입력하세요"),
+  name: z.string().min(1, "이름을 입력하세요").max(50, "이름은 50자 이하로 입력하세요"),
+  password: z.string().min(6, "비밀번호는 최소 6자 이상이어야 합니다")
 });
 
 export function getSession() {
@@ -36,30 +43,27 @@ export async function setupSimpleAuth(app: Express) {
   app.set("trust proxy", 1);
   app.use(getSession());
 
-  // 간단한 로그인 API
+  // 로그인 API
   app.post('/api/auth/login', async (req: any, res) => {
     try {
       const validatedData = loginSchema.parse(req.body);
       
-      // 사용자 찾기 또는 생성
-      let user = await storage.getUserByEmail(validatedData.email);
+      // 사용자 찾기
+      const user = await storage.getUserByEmail(validatedData.email);
       
       if (!user) {
-        // 새로운 사용자 생성
-        user = await storage.createUser({
-          id: `user_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
-          email: validatedData.email,
-          firstName: validatedData.name,
-          lastName: '',
-          profileImageUrl: null
+        return res.status(401).json({
+          success: false,
+          message: "이메일 또는 비밀번호가 올바르지 않습니다"
         });
-      } else {
-        // 기존 사용자 이름 업데이트 (필요시)
-        if (user.firstName !== validatedData.name) {
-          user = await storage.updateUser(user.id, {
-            firstName: validatedData.name
-          });
-        }
+      }
+
+      // 간단한 비밀번호 확인 (실제로는 bcrypt 등을 사용해야 함)
+      if (user.password !== validatedData.password) {
+        return res.status(401).json({
+          success: false,
+          message: "이메일 또는 비밀번호가 올바르지 않습니다"
+        });
       }
 
       // 세션에 사용자 정보 저장
@@ -85,6 +89,58 @@ export async function setupSimpleAuth(app: Express) {
       res.status(500).json({
         success: false,
         message: "로그인 처리 중 오류가 발생했습니다"
+      });
+    }
+  });
+
+  // 회원가입 API
+  app.post('/api/auth/signup', async (req: any, res) => {
+    try {
+      const validatedData = signupSchema.parse(req.body);
+      
+      // 기존 사용자 확인
+      const existingUser = await storage.getUserByEmail(validatedData.email);
+      
+      if (existingUser) {
+        return res.status(409).json({
+          success: false,
+          message: "이미 등록된 이메일입니다"
+        });
+      }
+
+      // 새로운 사용자 생성
+      const user = await storage.createUser({
+        id: `user_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+        email: validatedData.email,
+        firstName: validatedData.name,
+        lastName: '',
+        profileImageUrl: null,
+        password: validatedData.password // 실제로는 bcrypt로 해시해야 함
+      });
+
+      // 세션에 사용자 정보 저장
+      req.session.userId = user.id;
+      req.session.user = user;
+
+      res.json({
+        success: true,
+        user: {
+          id: user.id,
+          email: user.email,
+          name: user.firstName
+        }
+      });
+    } catch (error) {
+      console.error('Signup error:', error);
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({
+          success: false,
+          message: error.errors[0].message
+        });
+      }
+      res.status(500).json({
+        success: false,
+        message: "회원가입 처리 중 오류가 발생했습니다"
       });
     }
   });

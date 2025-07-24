@@ -9,17 +9,17 @@ import { apiRequest } from "@/lib/queryClient";
 
 export default function Landing() {
   const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [name, setName] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [isSignup, setIsSignup] = useState(false);
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
   const loginMutation = useMutation({
-    mutationFn: async ({ email, name }: { email: string; name: string }) => {
-      return await apiRequest("/api/auth/login", {
-        method: "POST",
-        body: JSON.stringify({ email, name })
-      });
+    mutationFn: async ({ email, password }: { email: string; password: string }) => {
+      const res = await apiRequest("POST", "/api/auth/login", { email, password });
+      return await res.json();
     },
     onSuccess: (data) => {
       if (data.success) {
@@ -28,13 +28,35 @@ export default function Landing() {
           title: "로그인 성공",
           description: `안녕하세요, ${data.user.name}님!`,
         });
-        // 페이지가 자동으로 홈으로 리다이렉트됩니다
       }
     },
     onError: (error: any) => {
       toast({
         title: "로그인 실패",
         description: error.message || "로그인 중 오류가 발생했습니다",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const signupMutation = useMutation({
+    mutationFn: async ({ email, password, name }: { email: string; password: string; name: string }) => {
+      const res = await apiRequest("POST", "/api/auth/signup", { email, password, name });
+      return await res.json();
+    },
+    onSuccess: (data) => {
+      if (data.success) {
+        queryClient.invalidateQueries({ queryKey: ["/api/auth/user"] });
+        toast({
+          title: "회원가입 성공",
+          description: `안녕하세요, ${data.user.name}님! 바로 사용하실 수 있습니다.`,
+        });
+      }
+    },
+    onError: (error: any) => {
+      toast({
+        title: "회원가입 실패",
+        description: error.message || "회원가입 중 오류가 발생했습니다",
         variant: "destructive",
       });
     },
@@ -52,35 +74,44 @@ export default function Landing() {
       return;
     }
     
-    if (!name.trim()) {
+    if (!password.trim()) {
       toast({
-        title: "이름을 입력하세요",
-        description: "이름을 입력해주세요",
+        title: "비밀번호를 입력하세요",
+        description: "비밀번호를 입력해주세요",
         variant: "destructive",
       });
       return;
     }
 
-    loginMutation.mutate({ email: email.trim(), name: name.trim() });
+    if (isSignup) {
+      if (!name.trim()) {
+        toast({
+          title: "이름을 입력하세요",
+          description: "이름을 입력해주세요",
+          variant: "destructive",
+        });
+        return;
+      }
+      signupMutation.mutate({ email: email.trim(), password: password.trim(), name: name.trim() });
+    } else {
+      loginMutation.mutate({ email: email.trim(), password: password.trim() });
+    }
   };
 
   return (
     <div className="min-h-screen bg-gray-100 flex items-center justify-center p-4">
       <div className="w-full max-w-md">
-        {/* Logo Section */}
-        <div className="text-center mb-8">
-          <div className="w-20 h-20 bg-yellow-400 rounded-full mx-auto mb-4 flex items-center justify-center">
-            <div className="w-12 h-12 bg-yellow-500 rounded-full relative">
-              <div className="absolute top-1 right-1 w-3 h-3 bg-yellow-600 rounded-full"></div>
-              <div className="absolute bottom-2 left-2 w-2 h-2 bg-yellow-600 rounded-full"></div>
-            </div>
-          </div>
-        </div>
-
         {/* Login Card */}
         <Card className="shadow-lg border-0">
           <CardContent className="p-8">
-            <form onSubmit={handleSubmit} className="space-y-6">
+            <div className="text-center mb-6">
+              <h1 className="text-2xl font-bold text-gray-800 mb-2">
+                {isSignup ? "회원가입" : "로그인"}
+              </h1>
+              <p className="text-sm text-gray-600">AI 마케팅 솔루션</p>
+            </div>
+
+            <form onSubmit={handleSubmit} className="space-y-4">
               {/* Email Input */}
               <div>
                 <Input
@@ -89,19 +120,33 @@ export default function Landing() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   className="h-12 text-base bg-blue-50 border-0 placeholder:text-gray-500"
-                  disabled={loginMutation.isPending}
+                  disabled={loginMutation.isPending || signupMutation.isPending}
                 />
               </div>
 
-              {/* Name Input */}
+              {/* Name Input (only for signup) */}
+              {isSignup && (
+                <div>
+                  <Input
+                    type="text"
+                    placeholder="이름"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    className="h-12 text-base bg-blue-50 border-0 placeholder:text-gray-500"
+                    disabled={signupMutation.isPending}
+                  />
+                </div>
+              )}
+
+              {/* Password Input */}
               <div className="relative">
                 <Input
-                  type="text"
-                  placeholder="이름"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
+                  type={showPassword ? "text" : "password"}
+                  placeholder="비밀번호"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
                   className="h-12 text-base bg-blue-50 border-0 placeholder:text-gray-500 pr-12"
-                  disabled={loginMutation.isPending}
+                  disabled={loginMutation.isPending || signupMutation.isPending}
                 />
                 <button
                   type="button"
@@ -112,41 +157,34 @@ export default function Landing() {
                 </button>
               </div>
 
-              {/* Login Button */}
+              {/* Submit Button */}
               <Button
                 type="submit"
                 className="w-full h-12 bg-teal-500 hover:bg-teal-600 text-white text-base font-medium rounded-md"
-                disabled={loginMutation.isPending}
+                disabled={loginMutation.isPending || signupMutation.isPending}
               >
-                {loginMutation.isPending ? "로그인 중..." : "로그인"}
+                {loginMutation.isPending || signupMutation.isPending 
+                  ? (isSignup ? "회원가입 중..." : "로그인 중...") 
+                  : (isSignup ? "회원가입" : "로그인")
+                }
               </Button>
             </form>
 
-            {/* Social Login Placeholder */}
-            <div className="mt-6 flex justify-center space-x-4">
-              <div className="w-10 h-10 bg-yellow-400 rounded-md flex items-center justify-center">
-                <span className="text-white font-bold text-sm">K</span>
-              </div>
-              <div className="w-10 h-10 bg-green-500 rounded-md flex items-center justify-center">
-                <span className="text-white font-bold text-sm">N</span>
-              </div>
-              <div className="w-10 h-10 bg-blue-500 rounded-md flex items-center justify-center">
-                <span className="text-white font-bold text-sm">G</span>
-              </div>
-            </div>
-
-            {/* Sign Up Link */}
+            {/* Toggle between login/signup */}
             <div className="text-center mt-6">
-              <button className="text-sm text-gray-600 hover:text-gray-800">
-                회원가입
+              <button 
+                onClick={() => setIsSignup(!isSignup)}
+                className="text-sm text-gray-600 hover:text-gray-800"
+                disabled={loginMutation.isPending || signupMutation.isPending}
+              >
+                {isSignup ? "이미 계정이 있나요? 로그인" : "계정이 없나요? 회원가입"}
               </button>
             </div>
           </CardContent>
         </Card>
 
-        <div className="text-center mt-8">
-          <h1 className="text-2xl font-bold text-gray-800 mb-2">AI 마케팅 솔루션</h1>
-          <p className="text-sm text-gray-600">이메일과 이름만으로 간편하게 시작하세요</p>
+        <div className="text-center mt-6">
+          <p className="text-sm text-gray-600">이메일과 비밀번호로 간편하게 시작하세요</p>
         </div>
       </div>
     </div>
