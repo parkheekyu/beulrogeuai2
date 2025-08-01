@@ -109,6 +109,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const userId = req.user.claims.sub;
       const validatedData = insertColumnSchema.parse({ ...req.body, userId });
       
+      // Get references for the selected category
+      let categoryReferences = '';
+      if (validatedData.category) {
+        try {
+          const references = await storage.getUserReferences(userId, validatedData.category);
+          if (references.length > 0) {
+            categoryReferences = references.map(ref => `
+### ${ref.title}
+${ref.description}
+내용: ${ref.content}
+            `).join('\n\n');
+          }
+        } catch (error) {
+          console.log('Failed to fetch references, continuing without them:', error);
+        }
+      }
+      
       // Generate column content using AI or fallback
       let columnContent: string;
       try {
@@ -117,7 +134,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           relatedKeywords: validatedData.relatedKeywords || '',
           topic: validatedData.title, // Using title as topic if topic not provided
           title: validatedData.title,
-          subtitles: [], // Would need to parse from request if provided
+          subtitles: validatedData.subtitles || [], // Include subtitles
           category: validatedData.category,
           targetAudience: validatedData.targetAudience || '',
           problem: validatedData.problem || '',
@@ -132,14 +149,28 @@ export async function registerRoutes(app: Express): Promise<Server> {
             specialties: validatedData.businessProfile?.specialties || '',
             differentiators: validatedData.businessProfile?.differentiators || '',
             credentials: validatedData.businessProfile?.credentials || '',
-            contact: validatedData.businessProfile?.contact || ''
+            contact: validatedData.businessProfile?.contact || '',
+            story: validatedData.businessProfile?.story || ''
           },
-          pdfContent: undefined // Would be included if PDF was processed
+          pdfContent: validatedData.pdfContent,
+          researchData: validatedData.researchData,
+          categoryReferences: categoryReferences
         });
       } catch (aiError) {
         console.log('AI column generation failed, using sample content:', aiError);
         
-        // Generate sample column content
+        // Generate sample column content with category references
+        let referenceSection = '';
+        if (categoryReferences) {
+          referenceSection = `
+
+## 📚 참고 자료
+${categoryReferences}
+
+---
+`;
+        }
+
         columnContent = `# ${validatedData.title}
 
 안녕하세요, ${validatedData.businessProfile?.writerName || '전문가'}입니다.
@@ -150,7 +181,7 @@ ${validatedData.targetAudience}분들을 위해 ${validatedData.mainKeyword}에 
 ${validatedData.businessProfile?.experience || '오랜 경험'}을 바탕으로 실질적인 해결책을 제시하겠습니다.
 
 많은 분들이 ${validatedData.problem || '관련 문제'}로 어려움을 겪고 계십니다. 
-이 문제를 해결하기 위해 ${validatedData.solution || '체계적인 접근 방법'}을 알려드리겠습니다.
+이 문제를 해결하기 위해 ${validatedData.solution || '체계적인 접근 방법'}을 알려드리겠습니다.${referenceSection}
 
 ## 1. 기본 이해
 

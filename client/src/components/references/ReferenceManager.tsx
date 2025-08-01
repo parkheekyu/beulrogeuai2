@@ -33,15 +33,11 @@ import { apiRequest } from '@/lib/queryClient';
 import { Reference, ReferenceFormData } from '@/lib/types';
 
 const CATEGORIES = [
-  { value: 'speech', label: '발표/스피치' },
-  { value: 'education', label: '교육/학습' },
-  { value: 'business', label: '비즈니스' },
-  { value: 'marketing', label: '마케팅' },
-  { value: 'psychology', label: '심리/상담' },
-  { value: 'career', label: '취업/커리어' },
-  { value: 'health', label: '건강/의료' },
-  { value: 'lifestyle', label: '라이프스타일' },
-  { value: 'other', label: '기타' },
+  { value: 'speech', label: '스피치' },
+  { value: 'voice', label: '보이스' },
+  { value: 'interview', label: '면접' },
+  { value: 'successCase', label: '성공사례' },
+  { value: 'speechTips', label: '스피치학원 팁' },
 ];
 
 export default function ReferenceManager() {

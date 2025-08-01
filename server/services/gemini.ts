@@ -97,6 +97,13 @@ export async function generateAutoFillData(request: AutoFillRequest) {
 }
 
 export async function generateColumn(data: any) {
+  const categoryReferencesInfo = data.categoryReferences ? `
+
+= 카테고리 레퍼런스 참고 자료 =
+다음은 선택된 카테고리의 참고 자료입니다. 이 내용을 참고하여 글쓰기 스타일과 내용 방향성을 반영해주세요:
+${data.categoryReferences}
+` : '';
+
   const researchInfo = data.researchData ? `
 
 = 전문 지식 조사 결과 =
@@ -153,6 +160,8 @@ ${data.businessProfile?.writingStyle ? `
 ## 글쓰기 스타일 가이드
 말투/어투 예시: ${data.businessProfile.writingStyle}
 위의 말투와 어투 예시를 참고하여 자연스럽고 일관성 있게 작성하세요.` : ''}
+
+${categoryReferencesInfo}
 
 ${researchInfo}
 
