@@ -16,7 +16,7 @@ interface MulterRequest extends Request {
 const upload = multer({ 
   storage: multer.memoryStorage(),
   limits: {
-    fileSize: 100 * 1024 * 1024, // 100MB limit for large PDF files
+    fileSize: 200 * 1024 * 1024, // 200MB limit for large PDF files
   },
   fileFilter: (req: any, file: any, cb: any) => {
     if (file.mimetype === 'application/pdf' || file.mimetype.startsWith('image/')) {
@@ -356,7 +356,7 @@ ${validatedData.businessProfile?.differentiators || '차별화된 방법'}으로
         
         if (err.code === 'LIMIT_FILE_SIZE') {
           return res.status(400).json({ 
-            message: "파일 크기가 너무 큽니다. 100MB 이하의 PDF 파일을 선택해주세요." 
+            message: "파일 크기가 너무 큽니다. 200MB 이하의 PDF 파일을 선택해주세요." 
           });
         }
         
