@@ -53,3 +53,26 @@ export interface AutoFillResponse {
   actionInduction: string;
   businessProfile: BusinessProfile;
 }
+
+export interface Reference {
+  id: number;
+  userId: string;
+  title: string;
+  category: string;
+  type: "pdf" | "text";
+  content?: string;
+  filePath?: string;
+  tags?: string;
+  description?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ReferenceFormData {
+  title: string;
+  category: string;
+  type: "pdf" | "text";
+  content?: string;
+  tags?: string;
+  description?: string;
+}

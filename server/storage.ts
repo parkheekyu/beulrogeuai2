@@ -3,7 +3,8 @@ import {
   users, type User, type UpsertUser,
   adTemplates, type AdTemplate, type InsertAdTemplate,
   adCreations, type AdCreation, type InsertAdCreation,
-  businessProfiles, type BusinessProfile, type InsertBusinessProfile
+  businessProfiles, type BusinessProfile, type InsertBusinessProfile,
+  references, type Reference, type InsertReference
 } from "@shared/schema";
 import { db } from "./db";
 import { eq } from "drizzle-orm";
@@ -36,6 +37,13 @@ export interface IStorage {
   getAdCreation(id: number): Promise<AdCreation | undefined>;
   createAdCreation(creation: InsertAdCreation): Promise<AdCreation>;
   getUserAdCreations(userId: string): Promise<AdCreation[]>;
+  
+  // Reference methods with user association
+  getReference(id: number): Promise<Reference | undefined>;
+  createReference(reference: InsertReference): Promise<Reference>;
+  getUserReferences(userId: string, category?: string): Promise<Reference[]>;
+  updateReference(id: number, updateData: Partial<InsertReference>): Promise<Reference | null>;
+  deleteReference(id: number): Promise<boolean>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -164,6 +172,52 @@ export class DatabaseStorage implements IStorage {
 
   async getUserAdCreations(userId: string): Promise<AdCreation[]> {
     return await db.select().from(adCreations).where(eq(adCreations.userId, userId));
+  }
+
+  // Reference operations with user association
+  async getReference(id: number): Promise<Reference | undefined> {
+    const [reference] = await db.select().from(references).where(eq(references.id, id));
+    return reference;
+  }
+
+  async createReference(referenceData: InsertReference): Promise<Reference> {
+    const [reference] = await db
+      .insert(references)
+      .values({
+        ...referenceData,
+        updatedAt: new Date(),
+      })
+      .returning();
+    return reference;
+  }
+
+  async getUserReferences(userId: string, category?: string): Promise<Reference[]> {
+    if (category) {
+      return await db.select()
+        .from(references)
+        .where(eq(references.userId, userId))
+        .where(eq(references.category, category));
+    }
+    return await db.select()
+      .from(references)
+      .where(eq(references.userId, userId));
+  }
+
+  async updateReference(id: number, updateData: Partial<InsertReference>): Promise<Reference | null> {
+    const [reference] = await db
+      .update(references)
+      .set({
+        ...updateData,
+        updatedAt: new Date(),
+      })
+      .where(eq(references.id, id))
+      .returning();
+    return reference || null;
+  }
+
+  async deleteReference(id: number): Promise<boolean> {
+    const result = await db.delete(references).where(eq(references.id, id));
+    return (result.rowCount || 0) > 0;
   }
 }
 

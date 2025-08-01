@@ -140,6 +140,39 @@ export const adTemplateSchema = z.object({
   })),
 });
 
+// 레퍼런스 저장소 테이블
+export const references = pgTable("references", {
+  id: serial("id").primaryKey(),
+  userId: varchar("user_id").notNull().references(() => users.id),
+  title: text("title").notNull(),
+  category: text("category").notNull(), // "speech", "education", "business" 등
+  type: text("type").notNull(), // "pdf", "text"
+  content: text("content"), // 텍스트 콘텐츠 또는 PDF에서 추출한 텍스트
+  filePath: text("file_path"), // PDF 파일 경로 (업로드된 경우)
+  tags: text("tags"), // 쉼표로 구분된 태그들
+  description: text("description"), // 간단한 설명
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const referenceSchema = z.object({
+  title: z.string().min(1, "제목을 입력해주세요"),
+  category: z.string().min(1, "카테고리를 선택해주세요"),
+  type: z.enum(["pdf", "text"]),
+  content: z.string().optional(),
+  tags: z.string().optional(),
+  description: z.string().optional(),
+});
+
+export const insertReferenceSchema = createInsertSchema(references).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type Reference = typeof references.$inferSelect;
+export type InsertReference = z.infer<typeof insertReferenceSchema>;
+
 export const adCreationSchema = z.object({
   userId: z.string(),
   templateId: z.number().optional(),

@@ -4,7 +4,7 @@ import { storage } from "./storage";
 import { generateAutoFillData, generateColumn, extractContent, researchContent } from "./services/gemini";
 import { generateAdContent } from "./services/openai";
 import { keywordQueue } from "./queue";
-import { insertColumnSchema, insertBusinessProfileSchema } from "@shared/schema";
+import { insertColumnSchema, insertBusinessProfileSchema, insertReferenceSchema, referenceSchema } from "@shared/schema";
 import multer from "multer";
 import { z } from "zod";
 import { setupSimpleAuth, isAuthenticated } from "./simpleAuth";
@@ -611,6 +611,94 @@ ${validatedData.businessProfile?.differentiators || '차별화된 방법'}으로
     } catch (error) {
       console.error('사업체 프로필 수정 오류:', error);
       res.status(500).json({ message: "사업체 프로필 수정 중 오류가 발생했습니다" });
+    }
+  });
+
+  // Reference management endpoints
+  app.get("/api/references", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const category = req.query.category as string | undefined;
+      const references = await storage.getUserReferences(userId, category);
+      res.json(references);
+    } catch (error) {
+      console.error('레퍼런스 조회 오류:', error);
+      res.status(500).json({ message: "레퍼런스 조회 중 오류가 발생했습니다" });
+    }
+  });
+
+  app.post("/api/references", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const validatedData = referenceSchema.parse(req.body);
+      const reference = await storage.createReference({ ...validatedData, userId });
+      res.json(reference);
+    } catch (error) {
+      console.error('레퍼런스 생성 오류:', error);
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ 
+          message: "입력 데이터가 올바르지 않습니다",
+          errors: error.errors 
+        });
+      }
+      res.status(500).json({ message: "레퍼런스 생성 중 오류가 발생했습니다" });
+    }
+  });
+
+  app.put("/api/references/:id", isAuthenticated, async (req: any, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const userId = req.user.claims.sub;
+      
+      // Check if reference exists and belongs to user
+      const existingReference = await storage.getReference(id);
+      if (!existingReference) {
+        return res.status(404).json({ message: "레퍼런스를 찾을 수 없습니다" });
+      }
+      
+      if (existingReference.userId !== userId) {
+        return res.status(403).json({ message: "접근 권한이 없습니다" });
+      }
+      
+      const validatedData = referenceSchema.partial().parse(req.body);
+      const updated = await storage.updateReference(id, validatedData);
+      res.json(updated);
+    } catch (error) {
+      console.error('레퍼런스 수정 오류:', error);
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ 
+          message: "입력 데이터가 올바르지 않습니다",
+          errors: error.errors 
+        });
+      }
+      res.status(500).json({ message: "레퍼런스 수정 중 오류가 발생했습니다" });
+    }
+  });
+
+  app.delete("/api/references/:id", isAuthenticated, async (req: any, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const userId = req.user.claims.sub;
+      
+      // Check if reference exists and belongs to user
+      const existingReference = await storage.getReference(id);
+      if (!existingReference) {
+        return res.status(404).json({ message: "레퍼런스를 찾을 수 없습니다" });
+      }
+      
+      if (existingReference.userId !== userId) {
+        return res.status(403).json({ message: "접근 권한이 없습니다" });
+      }
+      
+      const deleted = await storage.deleteReference(id);
+      if (deleted) {
+        res.json({ message: "레퍼런스가 삭제되었습니다" });
+      } else {
+        res.status(500).json({ message: "레퍼런스 삭제에 실패했습니다" });
+      }
+    } catch (error) {
+      console.error('레퍼런스 삭제 오류:', error);
+      res.status(500).json({ message: "레퍼런스 삭제 중 오류가 발생했습니다" });
     }
   });
 

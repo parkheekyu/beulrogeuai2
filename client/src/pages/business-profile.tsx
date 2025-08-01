@@ -1,15 +1,17 @@
 import { useState } from "react";
-import { Building, Save, Plus, Edit, Trash2 } from "lucide-react";
+import { Building, Save, Plus, Edit, Trash2, FileText, Database } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import type { BusinessProfile } from "@/lib/types";
+import ReferenceManager from "@/components/references/ReferenceManager";
 
 interface SavedProfile extends BusinessProfile {
   id: number;
@@ -153,7 +155,7 @@ export default function BusinessProfilePage() {
 
   // 프로필 선택
   const selectProfile = (profileId: number) => {
-    const profile = profiles.find(p => p.id === profileId);
+    const profile = (profiles as SavedProfile[])?.find((p) => p.id === profileId);
     if (profile) {
       setSelectedProfileId(profileId);
       setCurrentProfile({
@@ -176,7 +178,7 @@ export default function BusinessProfilePage() {
 
   // 프로필 삭제
   const deleteProfile = (profileId: number) => {
-    if (profiles.length <= 1) {
+    if ((profiles as SavedProfile[])?.length <= 1) {
       toast({
         title: "마지막 프로필은 삭제할 수 없습니다",
         variant: "destructive",
@@ -215,16 +217,36 @@ export default function BusinessProfilePage() {
         <div className="flex items-center justify-between mb-6">
           <div className="flex items-center space-x-3">
             <Building className="h-8 w-8 text-blue-600" />
-            <h1 className="text-3xl font-bold text-gray-900">사업체 프로필 관리</h1>
+            <h1 className="text-3xl font-bold text-gray-900">사업체 관리</h1>
           </div>
-          <Button 
-            onClick={startNewProfile}
-            className="bg-blue-600 hover:bg-blue-700"
-          >
-            <Plus className="h-4 w-4 mr-2" />
-            새 프로필
-          </Button>
         </div>
+        
+        <Tabs defaultValue="profiles" className="w-full">
+          <TabsList className="grid w-full grid-cols-2">
+            <TabsTrigger value="profiles" className="flex items-center gap-2">
+              <Building className="w-4 h-4" />
+              사업체 프로필
+            </TabsTrigger>
+            <TabsTrigger value="references" className="flex items-center gap-2">
+              <Database className="w-4 h-4" />
+              레퍼런스 저장소
+            </TabsTrigger>
+          </TabsList>
+          
+          <TabsContent value="profiles" className="mt-6">
+            <div className="flex items-center justify-between mb-6">
+              <div>
+                <h2 className="text-2xl font-bold text-gray-900">사업체 프로필 관리</h2>
+                <p className="text-muted-foreground">사업체 정보를 관리하고 칼럼 생성에 활용하세요</p>
+              </div>
+              <Button 
+                onClick={startNewProfile}
+                className="bg-blue-600 hover:bg-blue-700"
+              >
+                <Plus className="h-4 w-4 mr-2" />
+                새 프로필
+              </Button>
+            </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* 저장된 프로필 목록 */}
@@ -234,7 +256,7 @@ export default function BusinessProfilePage() {
                 <CardTitle className="text-lg">저장된 프로필</CardTitle>
               </CardHeader>
               <CardContent>
-                {profiles.length === 0 ? (
+                {!(profiles as SavedProfile[])?.length ? (
                   <div className="text-center py-8 text-gray-500">
                     <Building className="h-12 w-12 mx-auto mb-4 text-gray-300" />
                     <p>저장된 프로필이 없습니다.</p>
@@ -242,7 +264,7 @@ export default function BusinessProfilePage() {
                   </div>
                 ) : (
                   <div className="space-y-3">
-                    {profiles.map((profile) => (
+                    {(profiles as SavedProfile[])?.map((profile) => (
                       <div
                         key={profile.id}
                         className={`p-3 rounded-lg border cursor-pointer transition-colors ${
@@ -515,6 +537,12 @@ export default function BusinessProfilePage() {
             </Card>
           </div>
         </div>
+          </TabsContent>
+          
+          <TabsContent value="references" className="mt-6">
+            <ReferenceManager />
+          </TabsContent>
+        </Tabs>
       </div>
     </div>
   );
