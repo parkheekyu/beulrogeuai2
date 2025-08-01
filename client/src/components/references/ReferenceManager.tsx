@@ -222,6 +222,7 @@ export default function ReferenceManager() {
   const openDialog = (ref?: Reference) => {
     setEditingRef(ref || null);
     setUploadType(ref?.type || 'text');
+    setIsUploading(false);
     setIsDialogOpen(true);
   };
 
@@ -301,7 +302,7 @@ export default function ReferenceManager() {
                     onValueChange={(value) => setUploadType(value as 'text' | 'pdf')}
                   >
                     <SelectTrigger>
-                      <SelectValue />
+                      <SelectValue placeholder="타입 선택" />
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="text">텍스트</SelectItem>
@@ -329,19 +330,27 @@ export default function ReferenceManager() {
                 />
               </div>
               {uploadType === 'pdf' && (
-                <div className="space-y-2">
-                  <Label htmlFor="pdfFile">PDF 파일</Label>
+                <div className="space-y-2 border-l-4 border-blue-500 pl-4 bg-blue-50 dark:bg-blue-950 p-3 rounded">
+                  <Label htmlFor="pdfFile" className="text-blue-700 dark:text-blue-300 font-medium">
+                    📄 PDF 파일 업로드
+                  </Label>
                   <Input
                     id="pdfFile"
                     name="pdfFile"
                     type="file"
                     accept=".pdf"
-                    className="cursor-pointer"
+                    className="cursor-pointer border-blue-300 dark:border-blue-700"
                     required={!editingRef}
                   />
-                  <p className="text-sm text-muted-foreground">
-                    PDF 파일을 업로드하면 자동으로 텍스트가 추출됩니다
+                  <p className="text-sm text-blue-600 dark:text-blue-400">
+                    PDF 파일을 업로드하면 자동으로 텍스트가 추출되어 칼럼 생성 시 AI가 참조합니다
                   </p>
+                </div>
+              )}
+              
+              {uploadType !== 'pdf' && (
+                <div className="text-sm text-muted-foreground bg-gray-50 dark:bg-gray-900 p-3 rounded">
+                  💡 PDF 파일을 업로드하려면 위에서 타입을 "PDF 파일"로 선택하세요
                 </div>
               )}
               
