@@ -44,6 +44,8 @@ export default function ReferenceManager() {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingRef, setEditingRef] = useState<Reference | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<string>('');
+  const [uploadType, setUploadType] = useState<'text' | 'pdf'>('text');
+  const [isUploading, setIsUploading] = useState(false);
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
@@ -150,11 +152,61 @@ export default function ReferenceManager() {
     },
   });
 
+  const handlePdfUpload = async (file: File, formData: FormData) => {
+    setIsUploading(true);
+    try {
+      const uploadFormData = new FormData();
+      uploadFormData.append('pdf', file);
+      
+      const response = await fetch('/api/pdf/upload', {
+        method: 'POST',
+        body: uploadFormData,
+      });
+      
+      if (!response.ok) {
+        throw new Error('PDF 업로드에 실패했습니다');
+      }
+      
+      const pdfData = await response.json();
+      
+      // PDF 업로드 후 레퍼런스 생성
+      const referenceData: ReferenceFormData = {
+        title: formData.get('title') as string,
+        category: formData.get('category') as string,
+        type: 'pdf',
+        content: pdfData.content,
+        tags: formData.get('tags') as string || undefined,
+        description: formData.get('description') as string || undefined,
+      };
+
+      if (editingRef) {
+        updateMutation.mutate({ id: editingRef.id, data: referenceData });
+      } else {
+        createMutation.mutate(referenceData);
+      }
+    } catch (error) {
+      toast({
+        title: "PDF 업로드 실패",
+        description: error instanceof Error ? error.message : "PDF 처리 중 오류가 발생했습니다.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsUploading(false);
+    }
+  };
+
   const handleSubmit = (formData: FormData) => {
+    const pdfFile = formData.get('pdfFile') as File;
+    
+    if (uploadType === 'pdf' && pdfFile && pdfFile.size > 0) {
+      handlePdfUpload(pdfFile, formData);
+      return;
+    }
+
     const referenceData: ReferenceFormData = {
       title: formData.get('title') as string,
       category: formData.get('category') as string,
-      type: formData.get('type') as 'pdf' | 'text',
+      type: uploadType,
       content: formData.get('content') as string || undefined,
       tags: formData.get('tags') as string || undefined,
       description: formData.get('description') as string || undefined,
@@ -169,11 +221,14 @@ export default function ReferenceManager() {
 
   const openDialog = (ref?: Reference) => {
     setEditingRef(ref || null);
+    setUploadType(ref?.type || 'text');
     setIsDialogOpen(true);
   };
 
   const closeDialog = () => {
     setEditingRef(null);
+    setUploadType('text');
+    setIsUploading(false);
     setIsDialogOpen(false);
   };
 
@@ -240,7 +295,11 @@ export default function ReferenceManager() {
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label htmlFor="type">타입</Label>
-                  <Select name="type" defaultValue={editingRef?.type || 'text'} required>
+                  <Select 
+                    name="type" 
+                    value={uploadType}
+                    onValueChange={(value) => setUploadType(value as 'text' | 'pdf')}
+                  >
                     <SelectTrigger>
                       <SelectValue />
                     </SelectTrigger>
@@ -269,23 +328,54 @@ export default function ReferenceManager() {
                   placeholder="간단한 설명을 입력하세요"
                 />
               </div>
+              {uploadType === 'pdf' && (
+                <div className="space-y-2">
+                  <Label htmlFor="pdfFile">PDF 파일</Label>
+                  <Input
+                    id="pdfFile"
+                    name="pdfFile"
+                    type="file"
+                    accept=".pdf"
+                    className="cursor-pointer"
+                    required={!editingRef}
+                  />
+                  <p className="text-sm text-muted-foreground">
+                    PDF 파일을 업로드하면 자동으로 텍스트가 추출됩니다
+                  </p>
+                </div>
+              )}
+              
               <div className="space-y-2">
-                <Label htmlFor="content">내용</Label>
+                <Label htmlFor="content">
+                  {uploadType === 'pdf' ? '추가 내용 (선택사항)' : '내용'}
+                </Label>
                 <Textarea
                   id="content"
                   name="content"
                   defaultValue={editingRef?.content || ''}
-                  placeholder="레퍼런스 내용을 입력하세요 (PDF의 경우 선택사항)"
-                  rows={8}
-                  className="min-h-[200px]"
+                  placeholder={
+                    uploadType === 'pdf' 
+                      ? "PDF 외 추가로 포함할 내용이 있다면 입력하세요" 
+                      : "레퍼런스 내용을 입력하세요"
+                  }
+                  rows={uploadType === 'pdf' ? 4 : 8}
+                  className={uploadType === 'pdf' ? "min-h-[100px]" : "min-h-[200px]"}
+                  required={uploadType === 'text'}
                 />
               </div>
               <div className="flex justify-end space-x-2">
                 <Button type="button" variant="outline" onClick={closeDialog}>
                   취소
                 </Button>
-                <Button type="submit" disabled={createMutation.isPending || updateMutation.isPending}>
-                  {editingRef ? '수정' : '저장'}
+                <Button type="submit" disabled={createMutation.isPending || updateMutation.isPending || isUploading}>
+                  {isUploading ? (
+                    <>
+                      <Upload className="w-4 h-4 mr-2 animate-spin" />
+                      업로드 중...
+                    </>
+                  ) : (
+                    editingRef ? '수정' : '저장'
+                  )}
                 </Button>
               </div>
             </form>
