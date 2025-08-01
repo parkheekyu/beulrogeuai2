@@ -38,6 +38,9 @@ export const columns = pgTable("columns", {
   solution: text("solution"),
   actionInduction: text("action_induction"),
   businessProfile: jsonb("business_profile"),
+  subtitles: jsonb("subtitles"),
+  pdfContent: text("pdf_content"),
+  researchData: jsonb("research_data"),
   keywordAnalysis: jsonb("keyword_analysis"),
   createdAt: timestamp("created_at").defaultNow(),
 });
@@ -83,6 +86,9 @@ export const insertColumnSchema = createInsertSchema(columns).omit({
   content: true, // 서버에서 AI로 생성되므로 클라이언트 요청에서 제외
 }).extend({
   businessProfile: businessProfileSchema.optional(),
+  subtitles: z.array(z.string()).optional(),
+  pdfContent: z.string().optional(),
+  researchData: z.any().optional(),
 });
 
 export const insertBusinessProfileSchema = createInsertSchema(businessProfiles).omit({

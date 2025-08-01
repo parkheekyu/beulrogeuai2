@@ -240,11 +240,12 @@ ${validatedData.businessProfile?.differentiators || '차별화된 방법'}으로
       };
 
       // Save column to storage
-      const savedColumn = await storage.createColumn({
+      const columnToSave: any = {
         ...validatedData,
         content: columnContent,
         keywordAnalysis
-      });
+      };
+      const savedColumn = await storage.createColumn(columnToSave);
 
       res.json({
         id: savedColumn.id,

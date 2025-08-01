@@ -7,7 +7,7 @@ import {
   references, type Reference, type InsertReference
 } from "@shared/schema";
 import { db } from "./db";
-import { eq } from "drizzle-orm";
+import { eq, and } from "drizzle-orm";
 
 export interface IStorage {
   // User operations for simple auth
@@ -99,7 +99,7 @@ export class DatabaseStorage implements IStorage {
     return column || undefined;
   }
 
-  async createColumn(insertColumn: InsertColumn): Promise<Column> {
+  async createColumn(insertColumn: any): Promise<Column> {
     const [column] = await db
       .insert(columns)
       .values(insertColumn)
@@ -195,8 +195,7 @@ export class DatabaseStorage implements IStorage {
     if (category) {
       return await db.select()
         .from(references)
-        .where(eq(references.userId, userId))
-        .where(eq(references.category, category));
+        .where(and(eq(references.userId, userId), eq(references.category, category)));
     }
     return await db.select()
       .from(references)
