@@ -343,7 +343,7 @@ export default function ReferenceManager() {
                     required={!editingRef}
                   />
                   <p className="text-sm text-blue-600 dark:text-blue-400">
-                    PDF 파일을 업로드하면 자동으로 텍스트가 추출되어 칼럼 생성 시 AI가 참조합니다 (최대 50MB)
+                    PDF 파일을 업로드하면 자동으로 텍스트가 추출되어 칼럼 생성 시 AI가 참조합니다 (최대 100MB)
                   </p>
                 </div>
               )}
