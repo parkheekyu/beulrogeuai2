@@ -16,13 +16,13 @@ interface MulterRequest extends Request {
 const upload = multer({ 
   storage: multer.memoryStorage(),
   limits: {
-    fileSize: 10 * 1024 * 1024, // 10MB limit
+    fileSize: 50 * 1024 * 1024, // 50MB limit for larger PDF files
   },
   fileFilter: (req: any, file: any, cb: any) => {
     if (file.mimetype === 'application/pdf' || file.mimetype.startsWith('image/')) {
       cb(null, true);
     } else {
-      cb(new Error('Only PDF and image files are allowed'));
+      cb(new Error('PDF 파일과 이미지 파일만 업로드 가능합니다'));
     }
   }
 });
@@ -348,19 +348,40 @@ ${validatedData.businessProfile?.differentiators || '차별화된 방법'}으로
     }
   });
 
-  // PDF upload endpoint for references
-  app.post("/api/pdf/upload", isAuthenticated, upload.single('pdf'), async (req: MulterRequest, res) => {
-    try {
-      if (!req.file) {
-        return res.status(400).json({ message: "PDF 파일을 선택해주세요" });
+  // PDF upload endpoint for references with enhanced error handling
+  app.post("/api/pdf/upload", isAuthenticated, (req: MulterRequest, res) => {
+    upload.single('pdf')(req, res, (err) => {
+      if (err) {
+        console.error('Multer error:', err);
+        
+        if (err.code === 'LIMIT_FILE_SIZE') {
+          return res.status(400).json({ 
+            message: "파일 크기가 너무 큽니다. 50MB 이하의 PDF 파일을 선택해주세요." 
+          });
+        }
+        
+        if (err.message === 'PDF 파일과 이미지 파일만 업로드 가능합니다') {
+          return res.status(400).json({ 
+            message: "PDF 파일만 업로드 가능합니다." 
+          });
+        }
+        
+        return res.status(400).json({ 
+          message: err.message || "파일 업로드 중 오류가 발생했습니다." 
+        });
       }
 
-      // Extract basic metadata
-      const fileInfo = {
-        filename: req.file.originalname,
-        size: req.file.size,
-        // Enhanced PDF content extraction - in production, would use pdf-parse library
-        content: `📄 PDF 파일: ${req.file.originalname}
+      try {
+        if (!req.file) {
+          return res.status(400).json({ message: "PDF 파일을 선택해주세요" });
+        }
+
+        // Extract basic metadata
+        const fileInfo = {
+          filename: req.file.originalname,
+          size: req.file.size,
+          // Enhanced PDF content extraction - in production, would use pdf-parse library
+          content: `📄 PDF 파일: ${req.file.originalname}
 
 파일 크기: ${Math.round(req.file.size / 1024)}KB
 업로드 일시: ${new Date().toLocaleString('ko-KR')}
@@ -375,13 +396,14 @@ ${validatedData.businessProfile?.differentiators || '차별화된 방법'}으로
 
 ※ 실제 환경에서는 PDF 텍스트 추출 라이브러리(pdf-parse 등)를 통해 
 파일 내용이 자동으로 분석되고 구조화됩니다.`
-      };
+        };
 
-      res.json(fileInfo);
-    } catch (error) {
-      console.error('PDF upload error:', error);
-      res.status(500).json({ message: "PDF 업로드 중 오류가 발생했습니다" });
-    }
+        res.json(fileInfo);
+      } catch (error) {
+        console.error('PDF processing error:', error);
+        res.status(500).json({ message: "PDF 처리 중 오류가 발생했습니다" });
+      }
+    });
   });
 
   // Get user columns
