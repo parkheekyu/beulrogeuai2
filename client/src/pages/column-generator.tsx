@@ -73,7 +73,9 @@ export default function ColumnGenerator() {
     if (progressData) {
       try {
         const parsedData = JSON.parse(progressData);
-        setColumnData(parsedData);
+        setColumnData(parsedData.columnData || parsedData);
+        setResearchData(parsedData.researchData || null);
+        setGeneratedColumn(parsedData.generatedColumn || null);
       } catch (error) {
         console.error('Error loading progress data:', error);
       }
@@ -83,11 +85,15 @@ export default function ColumnGenerator() {
   // 데이터 변경 시마다 진행상황 자동 저장
   useEffect(() => {
     const saveProgress = setTimeout(() => {
-      localStorage.setItem('columnGeneratorProgress', JSON.stringify(columnData));
+      localStorage.setItem('columnGeneratorProgress', JSON.stringify({
+        columnData,
+        researchData,
+        generatedColumn
+      }));
     }, 1000); // 1초 디바운스
 
     return () => clearTimeout(saveProgress);
-  }, [columnData]);
+  }, [columnData, researchData, generatedColumn]);
 
   const handleDataChange = (field: keyof ColumnData, value: any) => {
     setColumnData(prev => ({
@@ -375,7 +381,8 @@ export default function ColumnGenerator() {
               />
 
               <ContentDeveloper 
-                columnData={columnData} 
+                columnData={columnData}
+                researchData={researchData}
                 onResearchComplete={setResearchData}
               />
 

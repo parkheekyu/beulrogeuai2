@@ -1,13 +1,15 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Sparkles, Search, BookOpen, AlertCircle, CheckCircle2 } from "lucide-react";
+import { Textarea } from "@/components/ui/textarea";
+import { Sparkles, Search, BookOpen, AlertCircle, CheckCircle2, Edit3, Save, X } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
 import type { ColumnData } from "@/lib/types";
 
 interface ContentDeveloperProps {
   columnData: ColumnData;
+  researchData?: ResearchResult | null;
   onResearchComplete: (data: ResearchResult) => void;
 }
 
@@ -32,9 +34,18 @@ interface ResearchResult {
   actionable_tips: string[];
 }
 
-export default function ContentDeveloper({ columnData, onResearchComplete }: ContentDeveloperProps) {
+export default function ContentDeveloper({ columnData, researchData, onResearchComplete }: ContentDeveloperProps) {
   const [isResearching, setIsResearching] = useState(false);
-  const [researchResult, setResearchResult] = useState<ResearchResult | null>(null);
+  const [researchResult, setResearchResult] = useState<ResearchResult | null>(researchData || null);
+  const [isEditing, setIsEditing] = useState(false);
+  const [editingText, setEditingText] = useState("");
+
+  // researchData가 변경되면 researchResult 업데이트
+  useEffect(() => {
+    if (researchData) {
+      setResearchResult(researchData);
+    }
+  }, [researchData]);
 
   const handleResearch = async () => {
     if (!columnData.topic.trim() || columnData.subtitles.every(s => !s.trim())) {
@@ -68,6 +79,34 @@ export default function ContentDeveloper({ columnData, onResearchComplete }: Con
     } finally {
       setIsResearching(false);
     }
+  };
+
+  const handleEdit = (field: keyof ResearchResult, currentValue: any) => {
+    setEditingText(Array.isArray(currentValue) ? currentValue.join('\n') : currentValue);
+    setIsEditing(true);
+  };
+
+  const handleSaveEdit = (field: keyof ResearchResult) => {
+    if (!researchResult) return;
+    
+    const updatedResult = { ...researchResult };
+    if (field === 'key_insights' || field === 'professional_knowledge' || 
+        field === 'target_solutions' || field === 'industry_trends' || 
+        field === 'actionable_tips' || field === 'expertise_areas') {
+      (updatedResult[field] as string[]) = editingText.split('\n').filter(line => line.trim());
+    } else {
+      (updatedResult[field] as any) = editingText;
+    }
+    
+    setResearchResult(updatedResult);
+    onResearchComplete(updatedResult);
+    setIsEditing(false);
+    setEditingText("");
+  };
+
+  const handleCancelEdit = () => {
+    setIsEditing(false);
+    setEditingText("");
   };
 
   const canResearch = columnData.topic.trim() && columnData.subtitles.some(s => s.trim());
@@ -113,9 +152,14 @@ export default function ContentDeveloper({ columnData, onResearchComplete }: Con
 
         {researchResult && (
           <div className="mt-6 space-y-6">
-            <div className="flex items-center gap-2 text-green-600">
-              <CheckCircle2 className="w-5 h-5" />
-              <span className="font-medium">전문 지식 조사 완료</span>
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2 text-green-600">
+                <CheckCircle2 className="w-5 h-5" />
+                <span className="font-medium">전문 지식 조사 완료</span>
+              </div>
+              <div className="text-sm text-gray-500">
+                각 섹션을 클릭하여 수정 가능
+              </div>
             </div>
 
             {/* 전문 분야 */}
@@ -132,17 +176,50 @@ export default function ContentDeveloper({ columnData, onResearchComplete }: Con
 
             {/* 핵심 인사이트 */}
             <div>
-              <h4 className="font-medium text-gray-900 mb-3">핵심 인사이트</h4>
-              <div className="space-y-2">
-                {researchResult.key_insights.map((insight, index) => (
-                  <div key={index} className="p-3 bg-gray-50 rounded-lg text-sm">
-                    <div className="flex items-start gap-2">
-                      <div className="w-1.5 h-1.5 bg-blue-500 rounded-full mt-2 flex-shrink-0" />
-                      <span>{insight}</span>
-                    </div>
-                  </div>
-                ))}
+              <div className="flex items-center justify-between mb-3">
+                <h4 className="font-medium text-gray-900">핵심 인사이트</h4>
+                <Button 
+                  variant="ghost" 
+                  size="sm"
+                  onClick={() => handleEdit('key_insights', researchResult.key_insights)}
+                  className="text-xs"
+                >
+                  <Edit3 className="w-3 h-3 mr-1" />
+                  수정
+                </Button>
               </div>
+              
+              {isEditing ? (
+                <div className="space-y-2">
+                  <Textarea
+                    value={editingText}
+                    onChange={(e) => setEditingText(e.target.value)}
+                    placeholder="각 줄에 하나씩 입력하세요"
+                    rows={6}
+                  />
+                  <div className="flex gap-2">
+                    <Button size="sm" onClick={() => handleSaveEdit('key_insights')}>
+                      <Save className="w-3 h-3 mr-1" />
+                      저장
+                    </Button>
+                    <Button size="sm" variant="outline" onClick={handleCancelEdit}>
+                      <X className="w-3 h-3 mr-1" />
+                      취소
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  {researchResult.key_insights.map((insight, index) => (
+                    <div key={index} className="p-3 bg-gray-50 rounded-lg text-sm">
+                      <div className="flex items-start gap-2">
+                        <div className="w-1.5 h-1.5 bg-blue-500 rounded-full mt-2 flex-shrink-0" />
+                        <span>{insight}</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
 
             {/* 전문 지식 */}
