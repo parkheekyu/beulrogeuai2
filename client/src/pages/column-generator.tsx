@@ -9,15 +9,14 @@ import BusinessProfileForm from "@/components/column/business-profile-form";
 import PdfUpload from "@/components/column/pdf-upload";
 import ContentDeveloper from "@/components/column/content-developer";
 import CTASettingsComponent from "@/components/column/cta-settings";
-import ChatInterface from "@/components/column/chat-interface";
-import CanvasContent from "@/components/column/canvas-content";
+
 
 import type { ColumnData, BusinessProfile, KeywordAnalysis, GeneratedColumn, CTASettings } from "@/lib/types";
 
 export default function ColumnGenerator() {
-
   const [isGenerating, setIsGenerating] = useState(false);
   const [pdfContent, setPdfContent] = useState("");
+  const [showCanvas, setShowCanvas] = useState(false);
   const { toast } = useToast();
 
   const [columnData, setColumnData] = useState<ColumnData>({
@@ -282,6 +281,7 @@ export default function ColumnGenerator() {
     }
 
     setIsGenerating(true);
+    setShowCanvas(true); // 생성 시작할 때 캔버스 표시
 
     try {
       const response = await fetch("/api/columns/generate", {
@@ -366,17 +366,119 @@ export default function ColumnGenerator() {
 
 
 
+  if (showCanvas) {
+    return (
+      <div className="flex-1 flex flex-col overflow-hidden">
+        {/* Header */}
+        <header className="h-16 bg-white border-b border-slate-200 flex items-center justify-between px-6">
+          <div>
+            <h1 className="text-xl font-bold text-slate-800">칼럼 생성기</h1>
+            <p className="text-sm text-slate-500">AI 생성된 칼럼 결과</p>
+          </div>
+          <div className="flex items-center space-x-4">
+            <Button 
+              onClick={() => setShowCanvas(false)} 
+              variant="outline"
+              disabled={isGenerating}
+            >
+              폼으로 돌아가기
+            </Button>
+          </div>
+        </header>
+
+        {/* Canvas Content */}
+        <main className="flex-1 overflow-hidden">
+          <div className="h-full p-6">
+            {generatedColumn?.content ? (
+              <div className="h-full bg-white rounded-lg border border-slate-200 overflow-hidden">
+                <div className="h-full flex flex-col">
+                  {/* Content Header */}
+                  <div className="flex items-center justify-between p-4 border-b bg-slate-50">
+                    <div className="flex items-center gap-3">
+                      <div>
+                        <h3 className="font-medium text-slate-800">생성된 칼럼</h3>
+                        <div className="flex items-center gap-2 mt-1">
+                          <span className="text-xs text-slate-500">
+                            글자수: {generatedColumn.wordCount}자
+                          </span>
+                          <span className={`text-xs px-2 py-1 rounded ${
+                            generatedColumn.wordCount <= 2500 
+                              ? 'bg-green-100 text-green-600' 
+                              : 'bg-red-100 text-red-600'
+                          }`}>
+                            {generatedColumn.wordCount <= 2500 ? '적정' : '초과'}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                    
+                    <Button
+                      onClick={async () => {
+                        try {
+                          await navigator.clipboard.writeText(generatedColumn.content);
+                          toast({
+                            title: "복사 완료",
+                            description: "칼럼 내용이 클립보드에 복사되었습니다.",
+                          });
+                        } catch (err) {
+                          toast({
+                            title: "복사 실패",
+                            description: "클립보드 복사에 실패했습니다.",
+                            variant: "destructive",
+                          });
+                        }
+                      }}
+                      variant="outline"
+                      size="sm"
+                    >
+                      복사
+                    </Button>
+                  </div>
+
+                  {/* Content */}
+                  <div className="flex-1 overflow-auto p-6">
+                    <div className="prose prose-slate max-w-none">
+                      <div className="whitespace-pre-wrap font-medium leading-relaxed text-slate-800">
+                        {generatedColumn.content}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="h-full flex items-center justify-center">
+                <div className="text-center">
+                  <div className="w-12 h-12 animate-spin mx-auto mb-4 border-4 border-blue-600 border-t-transparent rounded-full"></div>
+                  <h3 className="text-lg font-medium mb-2">AI가 칼럼을 생성하고 있습니다</h3>
+                  <p className="text-sm text-slate-500">
+                    잠시만 기다려주세요. 고품질 콘텐츠를 생성하는 중입니다...
+                  </p>
+                </div>
+              </div>
+            )}
+          </div>
+        </main>
+      </div>
+    );
+  }
+
   return (
     <div className="flex-1 flex flex-col overflow-hidden">
       {/* Header */}
       <header className="h-16 bg-white border-b border-slate-200 flex items-center justify-between px-6">
         <div>
           <h1 className="text-xl font-bold text-slate-800">칼럼 생성기</h1>
-          <p className="text-sm text-slate-500">AI 채팅 인터페이스로 전문 칼럼 생성</p>
+          <p className="text-sm text-slate-500">AI 기반 전문 칼럼 자동 생성</p>
         </div>
         <div className="flex items-center space-x-4">
-
-          <Button onClick={saveProgress} disabled={isGenerating}>
+          <Button 
+            onClick={() => generateColumn()} 
+            disabled={isGenerating || !columnData.mainKeyword || !columnData.title}
+            className="bg-blue-600 hover:bg-blue-700"
+          >
+            {isGenerating ? "생성 중..." : "칼럼 생성하기"}
+          </Button>
+          <Button onClick={saveProgress} disabled={isGenerating} variant="outline">
             <Save className="w-4 h-4 mr-2" />
             저장
           </Button>
@@ -384,62 +486,36 @@ export default function ColumnGenerator() {
       </header>
 
       {/* Content Area */}
-      <main className="flex-1 overflow-hidden">
-        <div className="h-full flex">
-          {/* Left Column: Forms and Chat */}
-          <div className="w-1/2 border-r border-slate-200 flex flex-col">
-            {/* Forms Section */}
-            <div className="flex-1 overflow-auto p-6">
-              <div className="space-y-6">
-                {/* AI Auto-Fill Section */}
-                <AiAutoFill onDataFilled={handleAutoFillData} />
+      <main className="flex-1 overflow-auto p-6">
+        <div className="space-y-6">
+          {/* AI Auto-Fill Section */}
+          <AiAutoFill onDataFilled={handleAutoFillData} />
 
-                <ContentForm 
-                  data={columnData}
-                  onChange={handleDataChange}
-                  onLoadSample={loadFromContentExtractor}
-                  onLoadKeywords={loadKeywordsFromAnalyzer}
-                  onLoadSearchIntent={loadSearchIntentFromAnalyzer}
-                />
-                
-                <BusinessProfileForm 
-                  profile={columnData.businessProfile}
-                  onChange={handleBusinessProfileChange}
-                />
+          <ContentForm 
+            data={columnData}
+            onChange={handleDataChange}
+            onLoadSample={loadFromContentExtractor}
+            onLoadKeywords={loadKeywordsFromAnalyzer}
+            onLoadSearchIntent={loadSearchIntentFromAnalyzer}
+          />
+          
+          <BusinessProfileForm 
+            profile={columnData.businessProfile}
+            onChange={handleBusinessProfileChange}
+          />
 
-                <CTASettingsComponent 
-                  settings={columnData.ctaSettings}
-                  onChange={handleCTASettingsChange}
-                />
+          <CTASettingsComponent 
+            settings={columnData.ctaSettings}
+            onChange={handleCTASettingsChange}
+          />
 
-                <ContentDeveloper 
-                  columnData={columnData}
-                  researchData={researchData}
-                  onResearchComplete={setResearchData}
-                />
+          <ContentDeveloper 
+            columnData={columnData}
+            researchData={researchData}
+            onResearchComplete={setResearchData}
+          />
 
-                <PdfUpload onContentExtracted={setPdfContent} />
-              </div>
-            </div>
-
-            {/* Chat Interface */}
-            <div className="h-96 border-t border-slate-200 p-4">
-              <ChatInterface 
-                onColumnGenerate={generateColumn}
-                isGenerating={isGenerating}
-                generatedContent={generatedColumn?.content || ''}
-              />
-            </div>
-          </div>
-
-          {/* Right Column: Canvas Content */}
-          <div className="w-1/2 p-6">
-            <CanvasContent 
-              content={generatedColumn?.content || ''}
-              wordCount={generatedColumn?.wordCount || 0}
-              isGenerating={isGenerating}
-            />
-          </div>
+          <PdfUpload onContentExtracted={setPdfContent} />
         </div>
       </main>
     </div>
