@@ -72,13 +72,10 @@ export default function AiAutoFill({ onDataFilled }: AiAutoFillProps) {
   };
 
   return (
-    <div className="bg-gradient-to-r from-blue-600 to-blue-700 rounded-xl p-6 mb-6 text-white">
+    <div className="bg-gradient-to-r from-primary to-primary/80 rounded-xl p-6 mb-6 text-white">
       <div className="mb-4">
-        <h2 className="text-xl font-bold mb-2 flex items-center gap-2">
-          <MessageSquare className="w-6 h-6" />
-          🤖 AI 프롬프트 입력
-        </h2>
-        <p className="text-blue-100">
+        <h2 className="text-xl font-bold mb-2">🤖 AI 프롬프트 입력</h2>
+        <p className="text-primary-foreground/90">
           자세한 요청사항을 입력하면 AI가 맞춤형 칼럼 정보를 자동으로 생성해드립니다
         </p>
       </div>
@@ -96,7 +93,7 @@ export default function AiAutoFill({ onDataFilled }: AiAutoFillProps) {
         <Button
           onClick={handleAutoFill}
           disabled={isLoading || !prompt.trim()}
-          className="bg-white text-blue-600 hover:bg-blue-50 font-semibold w-full"
+          className="bg-white text-primary hover:bg-white/90 font-semibold w-full"
         >
           {isLoading ? (
             <>
@@ -112,7 +109,7 @@ export default function AiAutoFill({ onDataFilled }: AiAutoFillProps) {
         </Button>
       </div>
       
-      <div className="text-center mt-4 text-blue-100 text-sm">
+      <div className="text-center mt-4 text-primary-foreground/80 text-sm">
         💡 구체적이고 자세한 요청일수록 더 정확한 결과를 얻을 수 있습니다
       </div>
     </div>
