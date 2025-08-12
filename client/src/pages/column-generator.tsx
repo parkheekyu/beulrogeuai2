@@ -484,7 +484,15 @@ export default function ColumnGenerator() {
           <p className="text-sm text-slate-500">AI 기반 전문 칼럼 자동 생성</p>
         </div>
         <div className="flex items-center space-x-4">
-          {generatedColumn ? (
+          <Button 
+            onClick={() => generateColumn()} 
+            disabled={isGenerating || !columnData.mainKeyword || !columnData.title}
+            className="bg-blue-600 hover:bg-blue-700"
+          >
+            {isGenerating ? "생성 중..." : "칼럼 생성하기"}
+          </Button>
+          
+          {generatedColumn && (
             <Button 
               onClick={() => setShowCanvas(true)} 
               disabled={isGenerating}
@@ -492,15 +500,8 @@ export default function ColumnGenerator() {
             >
               생성된 칼럼 보기
             </Button>
-          ) : (
-            <Button 
-              onClick={() => generateColumn()} 
-              disabled={isGenerating || !columnData.mainKeyword || !columnData.title}
-              className="bg-blue-600 hover:bg-blue-700"
-            >
-              {isGenerating ? "생성 중..." : "칼럼 생성하기"}
-            </Button>
           )}
+          
           <Button onClick={saveProgress} disabled={isGenerating} variant="outline">
             <Save className="w-4 h-4 mr-2" />
             저장
