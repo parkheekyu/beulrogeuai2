@@ -7,11 +7,12 @@ import AiAutoFill from "@/components/column/ai-auto-fill";
 import ContentForm from "@/components/column/content-form";
 import BusinessProfileForm from "@/components/column/business-profile-form";
 import PdfUpload from "@/components/column/pdf-upload";
-import QuickActions from "@/components/column/quick-actions";
 import ContentDeveloper from "@/components/column/content-developer";
+import CTASettingsComponent from "@/components/column/cta-settings";
+import ChatInterface from "@/components/column/chat-interface";
+import CanvasContent from "@/components/column/canvas-content";
 
-import GeneratedContent from "@/components/column/generated-content";
-import type { ColumnData, BusinessProfile, KeywordAnalysis, GeneratedColumn } from "@/lib/types";
+import type { ColumnData, BusinessProfile, KeywordAnalysis, GeneratedColumn, CTASettings } from "@/lib/types";
 
 export default function ColumnGenerator() {
 
@@ -42,6 +43,13 @@ export default function ColumnGenerator() {
       credentials: '',
       contact: '',
       story: ''
+    },
+    ctaSettings: {
+      headline: '',
+      description: '',
+      buttonText: '',
+      contactInfo: '',
+      urgency: ''
     }
   });
 
@@ -107,6 +115,16 @@ export default function ColumnGenerator() {
       ...prev,
       businessProfile: {
         ...prev.businessProfile,
+        [field]: value
+      }
+    }));
+  };
+
+  const handleCTASettingsChange = (field: keyof CTASettings, value: string) => {
+    setColumnData(prev => ({
+      ...prev,
+      ctaSettings: {
+        ...prev.ctaSettings,
         [field]: value
       }
     }));
@@ -254,7 +272,7 @@ export default function ColumnGenerator() {
     }
   };
 
-  const generateColumn = async () => {
+  const generateColumn = async (additionalPrompt?: string) => {
     if (!columnData.mainKeyword || !columnData.title || !columnData.category || !columnData.targetAudience || !columnData.problem) {
       toast({
         title: "필수 항목을 모두 입력해주세요",
@@ -272,7 +290,8 @@ export default function ColumnGenerator() {
         body: JSON.stringify({
           ...columnData,
           pdfContent: pdfContent || undefined,
-          researchData: researchData || undefined
+          researchData: researchData || undefined,
+          additionalPrompt: additionalPrompt || undefined
         })
       });
 
@@ -283,9 +302,6 @@ export default function ColumnGenerator() {
       const result = await response.json() as GeneratedColumn;
       setGeneratedColumn(result);
 
-      toast({
-        title: "칼럼이 성공적으로 생성되었습니다!",
-      });
     } catch (error) {
       console.error('Column generation error:', error);
       toast({
@@ -293,6 +309,7 @@ export default function ColumnGenerator() {
         description: error instanceof Error ? error.message : "알 수 없는 오류가 발생했습니다",
         variant: "destructive",
       });
+      throw error;
     } finally {
       setIsGenerating(false);
     }
@@ -320,7 +337,15 @@ export default function ColumnGenerator() {
         specialties: '',
         differentiators: '',
         credentials: '',
-        contact: ''
+        contact: '',
+        story: ''
+      },
+      ctaSettings: {
+        headline: '',
+        description: '',
+        buttonText: '',
+        contactInfo: '',
+        urgency: ''
       }
     });
     setGeneratedColumn(null);
@@ -347,7 +372,7 @@ export default function ColumnGenerator() {
       <header className="h-16 bg-white border-b border-slate-200 flex items-center justify-between px-6">
         <div>
           <h1 className="text-xl font-bold text-slate-800">칼럼 생성기</h1>
-          <p className="text-sm text-slate-500">AI를 활용한 전문 칼럼 자동 생성</p>
+          <p className="text-sm text-slate-500">AI 채팅 인터페이스로 전문 칼럼 생성</p>
         </div>
         <div className="flex items-center space-x-4">
 
@@ -359,52 +384,61 @@ export default function ColumnGenerator() {
       </header>
 
       {/* Content Area */}
-      <main className="flex-1 overflow-auto">
-        <div className="max-w-6xl mx-auto p-6">
-          {/* AI Auto-Fill Section */}
-          <AiAutoFill onDataFilled={handleAutoFillData} />
+      <main className="flex-1 overflow-hidden">
+        <div className="h-full flex">
+          {/* Left Column: Forms and Chat */}
+          <div className="w-1/2 border-r border-slate-200 flex flex-col">
+            {/* Forms Section */}
+            <div className="flex-1 overflow-auto p-6">
+              <div className="space-y-6">
+                {/* AI Auto-Fill Section */}
+                <AiAutoFill onDataFilled={handleAutoFillData} />
 
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            {/* Left Column: Form Inputs */}
-            <div className="lg:col-span-2 space-y-6">
-              <ContentForm 
-                data={columnData}
-                onChange={handleDataChange}
-                onLoadSample={loadFromContentExtractor}
-                onLoadKeywords={loadKeywordsFromAnalyzer}
-                onLoadSearchIntent={loadSearchIntentFromAnalyzer}
-              />
-              
-              <BusinessProfileForm 
-                profile={columnData.businessProfile}
-                onChange={handleBusinessProfileChange}
-              />
+                <ContentForm 
+                  data={columnData}
+                  onChange={handleDataChange}
+                  onLoadSample={loadFromContentExtractor}
+                  onLoadKeywords={loadKeywordsFromAnalyzer}
+                  onLoadSearchIntent={loadSearchIntentFromAnalyzer}
+                />
+                
+                <BusinessProfileForm 
+                  profile={columnData.businessProfile}
+                  onChange={handleBusinessProfileChange}
+                />
 
-              <ContentDeveloper 
-                columnData={columnData}
-                researchData={researchData}
-                onResearchComplete={setResearchData}
-              />
+                <CTASettingsComponent 
+                  settings={columnData.ctaSettings}
+                  onChange={handleCTASettingsChange}
+                />
 
-              <PdfUpload onContentExtracted={setPdfContent} />
+                <ContentDeveloper 
+                  columnData={columnData}
+                  researchData={researchData}
+                  onResearchComplete={setResearchData}
+                />
+
+                <PdfUpload onContentExtracted={setPdfContent} />
+              </div>
             </div>
 
-            {/* Right Column: Actions & Results */}
-            <div className="space-y-6">
-              <QuickActions
-                onGenerate={generateColumn}
-                onReset={resetForm}
-                onSave={saveProgress}
+            {/* Chat Interface */}
+            <div className="h-96 border-t border-slate-200 p-4">
+              <ChatInterface 
+                onColumnGenerate={generateColumn}
                 isGenerating={isGenerating}
-              />
-
-
-
-              <GeneratedContent
-                content={generatedColumn?.content || ''}
-                wordCount={generatedColumn?.wordCount || 0}
+                generatedContent={generatedColumn?.content || ''}
               />
             </div>
+          </div>
+
+          {/* Right Column: Canvas Content */}
+          <div className="w-1/2 p-6">
+            <CanvasContent 
+              content={generatedColumn?.content || ''}
+              wordCount={generatedColumn?.wordCount || 0}
+              isGenerating={isGenerating}
+            />
           </div>
         </div>
       </main>

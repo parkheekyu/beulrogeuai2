@@ -96,7 +96,26 @@ export async function generateAutoFillData(request: AutoFillRequest) {
   return result;
 }
 
-export async function generateColumn(data: any) {
+interface ColumnGenerationRequest {
+  mainKeyword: string;
+  relatedKeywords?: string;
+  topic: string;
+  title: string;
+  subtitles?: string[];
+  category: string;
+  targetAudience?: string;
+  problem?: string;
+  solution?: string;
+  actionInduction?: string;
+  businessProfile: any;
+  ctaSettings?: any;
+  pdfContent?: string;
+  researchData?: any;
+  categoryReferences?: string;
+  additionalPrompt?: string;
+}
+
+export async function generateColumn(data: ColumnGenerationRequest) {
   const categoryReferencesInfo = data.categoryReferences ? `
 
 = 카테고리 레퍼런스 참고 자료 =
@@ -235,7 +254,22 @@ ${data.subtitles.filter((s: string) => s.trim()).map((subtitle: string, index: n
 5. 담백하고 직관적인 표현만 사용하기
 6. 3문장마다 2줄 띄우기
 
-위의 모든 가이드를 정확히 따라 "${data.title}" 제목과 기획된 소제목으로 완성된 칼럼을 작성해주세요. 
+위의 모든 가이드를 정확히 따라 "${data.title}" 제목과 기획된 소제목으로 완성된 칼럼을 작성해주세요.
+
+${data.ctaSettings && data.ctaSettings.headline ? `
+## CTA 설정 정보
+콜투액션 헤드라인: ${data.ctaSettings.headline}
+콜투액션 설명: ${data.ctaSettings.description}
+버튼 텍스트: ${data.ctaSettings.buttonText}
+연락처 정보: ${data.ctaSettings.contactInfo}
+긴급성 메시지: ${data.ctaSettings.urgency}
+
+결론 부분에 위 CTA 설정 정보를 자연스럽게 녹여서 포함해주세요.` : ''}
+
+${data.additionalPrompt ? `
+## 추가 요청사항
+사용자의 추가 요청: ${data.additionalPrompt}
+위 추가 요청사항을 칼럼 내용에 자연스럽게 반영해주세요.` : ''}
 
 중요: 기획된 소제목을 정확히 사용하고, 출력 시 마크다운 형식이나 구조적 워딩 없이 순수 텍스트로만 작성하세요.`;
 

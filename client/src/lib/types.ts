@@ -1,3 +1,11 @@
+export interface CTASettings {
+  headline: string;
+  description: string;
+  buttonText: string;
+  contactInfo: string;
+  urgency: string;
+}
+
 export interface BusinessProfile {
   writerName: string;
   businessName: string;
@@ -31,6 +39,7 @@ export interface ColumnData {
   solution: string;
   actionInduction: string;
   businessProfile: BusinessProfile;
+  ctaSettings: CTASettings;
 }
 
 export interface GeneratedColumn {
@@ -52,6 +61,7 @@ export interface AutoFillResponse {
   solution: string;
   actionInduction: string;
   businessProfile: BusinessProfile;
+  ctaSettings: CTASettings;
 }
 
 export interface Reference {

@@ -107,7 +107,34 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/columns/generate", isAuthenticated, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
-      const validatedData = insertColumnSchema.parse({ ...req.body, userId });
+      const {
+        mainKeyword,
+        title,
+        subtitles,
+        category,
+        targetAudience,
+        problem,
+        solution,
+        businessProfile,
+        ctaSettings,
+        pdfContent,
+        researchData,
+        additionalPrompt,
+        ...otherData
+      } = req.body;
+      
+      const validatedData = insertColumnSchema.parse({ 
+        ...otherData,
+        mainKeyword,
+        title,
+        subtitles,
+        category,
+        targetAudience,
+        problem,
+        solution,
+        businessProfile,
+        userId 
+      });
       
       // Get references for the selected category
       let categoryReferences = '';
@@ -152,9 +179,17 @@ ${ref.description}
             contact: validatedData.businessProfile?.contact || '',
             story: validatedData.businessProfile?.story || ''
           },
-          pdfContent: validatedData.pdfContent,
-          researchData: validatedData.researchData,
-          categoryReferences: categoryReferences
+          ctaSettings: ctaSettings || {
+            headline: '',
+            description: '',
+            buttonText: '',
+            contactInfo: '',
+            urgency: ''
+          },
+          pdfContent: pdfContent,
+          researchData: researchData,
+          categoryReferences: categoryReferences,
+          additionalPrompt: additionalPrompt
         });
       } catch (aiError) {
         console.log('AI column generation failed, using sample content:', aiError);
@@ -169,6 +204,21 @@ ${categoryReferences}
 
 ---
 `;
+        }
+
+        // Build CTA section if CTA settings are provided
+        let ctaSection = '';
+        if (ctaSettings && ctaSettings.headline) {
+          ctaSection = `
+
+## 📢 ${ctaSettings.headline}
+
+${ctaSettings.description}
+
+${ctaSettings.urgency ? `⏰ ${ctaSettings.urgency}` : ''}
+
+💬 ${ctaSettings.buttonText || '지금 문의하기'}
+📞 ${ctaSettings.contactInfo || validatedData.businessProfile?.contact || '연락처'}`;
         }
 
         columnContent = `# ${validatedData.title}
@@ -213,10 +263,9 @@ ${validatedData.relatedKeywords?.split(',')[2]?.trim() || '고급 기법'}을 �
 
 ${validatedData.mainKeyword}는 올바른 방법으로 접근하면 충분히 극복할 수 있습니다.
 ${validatedData.businessProfile?.differentiators || '차별화된 방법'}으로 
-여러분의 목표를 달성하시기 바랍니다.
+여러분의 목표를 달성하시기 바랍니다.${ctaSection}
 
-더 자세한 상담이 필요하시다면 ${validatedData.businessProfile?.contact || '연락처'}로 
-언제든지 문의해주세요.
+${additionalPrompt ? `\n\n### 추가 요청사항 반영\n${additionalPrompt}에 따라 내용을 보완했습니다.\n` : ''}
 
 ---
 작성자: ${validatedData.businessProfile?.writerName || '전문가'}
