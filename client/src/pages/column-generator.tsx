@@ -9,6 +9,7 @@ import BusinessProfileForm from "@/components/column/business-profile-form";
 import PdfUpload from "@/components/column/pdf-upload";
 import ContentDeveloper from "@/components/column/content-developer";
 import CTASettingsComponent from "@/components/column/cta-settings";
+import CanvasChatInterface from "@/components/column/canvas-chat-interface";
 
 
 import type { ColumnData, BusinessProfile, KeywordAnalysis, GeneratedColumn, CTASettings } from "@/lib/types";
@@ -443,6 +444,18 @@ export default function ColumnGenerator() {
                       </div>
                     </div>
                   </div>
+
+                  {/* Chat Interface in Canvas */}
+                  <div className="border-t bg-slate-50 p-4">
+                    <div className="max-w-4xl mx-auto">
+                      <CanvasChatInterface 
+                        onMessage={async (message: string) => {
+                          await generateColumn(message);
+                        }}
+                        isGenerating={isGenerating}
+                      />
+                    </div>
+                  </div>
                 </div>
               </div>
             ) : (
@@ -471,13 +484,23 @@ export default function ColumnGenerator() {
           <p className="text-sm text-slate-500">AI 기반 전문 칼럼 자동 생성</p>
         </div>
         <div className="flex items-center space-x-4">
-          <Button 
-            onClick={() => generateColumn()} 
-            disabled={isGenerating || !columnData.mainKeyword || !columnData.title}
-            className="bg-blue-600 hover:bg-blue-700"
-          >
-            {isGenerating ? "생성 중..." : "칼럼 생성하기"}
-          </Button>
+          {generatedColumn ? (
+            <Button 
+              onClick={() => setShowCanvas(true)} 
+              disabled={isGenerating}
+              className="bg-green-600 hover:bg-green-700"
+            >
+              생성된 칼럼 보기
+            </Button>
+          ) : (
+            <Button 
+              onClick={() => generateColumn()} 
+              disabled={isGenerating || !columnData.mainKeyword || !columnData.title}
+              className="bg-blue-600 hover:bg-blue-700"
+            >
+              {isGenerating ? "생성 중..." : "칼럼 생성하기"}
+            </Button>
+          )}
           <Button onClick={saveProgress} disabled={isGenerating} variant="outline">
             <Save className="w-4 h-4 mr-2" />
             저장
