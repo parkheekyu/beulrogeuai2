@@ -10,6 +10,7 @@ import PdfUpload from "@/components/column/pdf-upload";
 import ContentDeveloper from "@/components/column/content-developer";
 import CTASettingsComponent from "@/components/column/cta-settings";
 import CanvasChatInterface from "@/components/column/canvas-chat-interface";
+import SaveDialog from "@/components/column/save-dialog";
 
 
 import type { ColumnData, BusinessProfile, KeywordAnalysis, GeneratedColumn, CTASettings } from "@/lib/types";
@@ -365,6 +366,14 @@ export default function ColumnGenerator() {
     });
   };
 
+  const handleLoadData = (loadedData: any) => {
+    setColumnData(loadedData);
+    toast({
+      title: "데이터 불러오기 완료",
+      description: "저장된 데이터를 성공적으로 불러왔습니다.",
+    });
+  };
+
 
 
   if (showCanvas) {
@@ -502,10 +511,15 @@ export default function ColumnGenerator() {
             </Button>
           )}
           
-          <Button onClick={saveProgress} disabled={isGenerating} variant="outline">
-            <Save className="w-4 h-4 mr-2" />
-            저장
-          </Button>
+          <SaveDialog 
+            columnData={columnData}
+            onLoadData={handleLoadData}
+          >
+            <Button disabled={isGenerating} variant="outline" data-testid="button-save-load">
+              <Save className="w-4 h-4 mr-2" />
+              저장/불러오기
+            </Button>
+          </SaveDialog>
         </div>
       </header>
 

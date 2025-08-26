@@ -4,7 +4,7 @@ import { storage } from "./storage";
 import { generateAutoFillData, generateColumn, extractContent, researchContent } from "./services/gemini";
 import { generateAdContent } from "./services/openai";
 import { keywordQueue } from "./queue";
-import { insertColumnSchema, insertBusinessProfileSchema, insertReferenceSchema, referenceSchema } from "@shared/schema";
+import { insertColumnSchema, insertBusinessProfileSchema, insertReferenceSchema, referenceSchema, insertSavedColumnDataSchema } from "@shared/schema";
 import multer from "multer";
 import { z } from "zod";
 import { setupSimpleAuth, isAuthenticated } from "./simpleAuth";
@@ -539,6 +539,78 @@ ${additionalPrompt ? `\n\n### 추가 요청사항 반영\n${additionalPrompt}에
   // Queue status endpoint for monitoring
   app.get("/api/queue-status", isAuthenticated, (req: any, res) => {
     res.json(keywordQueue.getQueueStatus());
+  });
+
+  // 저장된 칼럼 데이터 관리 API
+  // 저장된 칼럼 데이터 목록 조회
+  app.get("/api/saved-column-data", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const savedData = await storage.getSavedColumnData(userId);
+      res.json(savedData);
+    } catch (error) {
+      console.error('저장된 데이터 조회 오류:', error);
+      res.status(500).json({ message: "저장된 데이터를 불러오는 중 오류가 발생했습니다" });
+    }
+  });
+
+  // 칼럼 데이터 저장
+  app.post("/api/saved-column-data", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { name, columnData } = req.body;
+      
+      if (!name || !columnData) {
+        return res.status(400).json({ message: "저장명과 칼럼 데이터가 필요합니다" });
+      }
+
+      const savedData = await storage.saveSavedColumnData({
+        userId,
+        name,
+        columnData
+      });
+      
+      res.json(savedData);
+    } catch (error) {
+      console.error('칼럼 데이터 저장 오류:', error);
+      res.status(500).json({ message: "데이터 저장 중 오류가 발생했습니다" });
+    }
+  });
+
+  // 저장된 칼럼 데이터 불러오기
+  app.get("/api/saved-column-data/:id", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { id } = req.params;
+      
+      const savedData = await storage.getSavedColumnDataById(userId, parseInt(id));
+      if (!savedData) {
+        return res.status(404).json({ message: "저장된 데이터를 찾을 수 없습니다" });
+      }
+      
+      res.json(savedData);
+    } catch (error) {
+      console.error('저장된 데이터 불러오기 오류:', error);
+      res.status(500).json({ message: "데이터를 불러오는 중 오류가 발생했습니다" });
+    }
+  });
+
+  // 저장된 칼럼 데이터 삭제
+  app.delete("/api/saved-column-data/:id", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { id } = req.params;
+      
+      const success = await storage.deleteSavedColumnData(userId, parseInt(id));
+      if (!success) {
+        return res.status(404).json({ message: "저장된 데이터를 찾을 수 없습니다" });
+      }
+      
+      res.json({ message: "데이터가 삭제되었습니다" });
+    } catch (error) {
+      console.error('저장된 데이터 삭제 오류:', error);
+      res.status(500).json({ message: "데이터 삭제 중 오류가 발생했습니다" });
+    }
   });
 
   // Ad creator AI command endpoint

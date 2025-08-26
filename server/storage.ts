@@ -4,7 +4,8 @@ import {
   adTemplates, type AdTemplate, type InsertAdTemplate,
   adCreations, type AdCreation, type InsertAdCreation,
   businessProfiles, type BusinessProfile, type InsertBusinessProfile,
-  references, type Reference, type InsertReference
+  references, type Reference, type InsertReference,
+  savedColumnData, type SavedColumnData, type InsertSavedColumnData
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and } from "drizzle-orm";
@@ -44,6 +45,12 @@ export interface IStorage {
   getUserReferences(userId: string, category?: string): Promise<Reference[]>;
   updateReference(id: number, updateData: Partial<InsertReference>): Promise<Reference | null>;
   deleteReference(id: number): Promise<boolean>;
+  
+  // Saved column data methods with user association
+  getSavedColumnData(userId: string): Promise<SavedColumnData[]>;
+  getSavedColumnDataById(userId: string, id: number): Promise<SavedColumnData | undefined>;
+  saveSavedColumnData(data: InsertSavedColumnData): Promise<SavedColumnData>;
+  deleteSavedColumnData(userId: string, id: number): Promise<boolean>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -216,6 +223,39 @@ export class DatabaseStorage implements IStorage {
 
   async deleteReference(id: number): Promise<boolean> {
     const result = await db.delete(references).where(eq(references.id, id));
+    return (result.rowCount || 0) > 0;
+  }
+
+  // Saved column data operations with user association
+  async getSavedColumnData(userId: string): Promise<SavedColumnData[]> {
+    return await db.select()
+      .from(savedColumnData)
+      .where(eq(savedColumnData.userId, userId))
+      .orderBy(savedColumnData.createdAt);
+  }
+
+  async getSavedColumnDataById(userId: string, id: number): Promise<SavedColumnData | undefined> {
+    const [data] = await db.select()
+      .from(savedColumnData)
+      .where(and(eq(savedColumnData.id, id), eq(savedColumnData.userId, userId)));
+    return data;
+  }
+
+  async saveSavedColumnData(data: InsertSavedColumnData): Promise<SavedColumnData> {
+    const [savedData] = await db
+      .insert(savedColumnData)
+      .values({
+        ...data,
+        updatedAt: new Date(),
+      })
+      .returning();
+    return savedData;
+  }
+
+  async deleteSavedColumnData(userId: string, id: number): Promise<boolean> {
+    const result = await db
+      .delete(savedColumnData)
+      .where(and(eq(savedColumnData.id, id), eq(savedColumnData.userId, userId)));
     return (result.rowCount || 0) > 0;
   }
 }

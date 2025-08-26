@@ -45,6 +45,16 @@ export const columns = pgTable("columns", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
+// 저장된 칼럼 데이터 (진행상황 저장용)
+export const savedColumnData = pgTable("saved_column_data", {
+  id: serial("id").primaryKey(),
+  userId: varchar("user_id").notNull().references(() => users.id),
+  name: text("name").notNull(), // 저장명 (메인키워드 기반)
+  columnData: jsonb("column_data").notNull(), // 전체 칼럼 데이터
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
 // 사업체 프로필 테이블
 export const businessProfiles = pgTable("business_profiles", {
   id: serial("id").primaryKey(),
@@ -212,6 +222,12 @@ export const insertAdCreationSchema = createInsertSchema(adCreations).omit({
   createdAt: true,
 });
 
+export const insertSavedColumnDataSchema = createInsertSchema(savedColumnData).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
 // Type definitions
 export type UpsertUser = typeof users.$inferInsert;
 export type User = typeof users.$inferSelect;
@@ -225,3 +241,5 @@ export type AdTemplate = typeof adTemplates.$inferSelect;
 export type AdCreation = typeof adCreations.$inferSelect;
 export type InsertAdTemplate = z.infer<typeof insertAdTemplateSchema>;
 export type InsertAdCreation = z.infer<typeof insertAdCreationSchema>;
+export type SavedColumnData = typeof savedColumnData.$inferSelect;
+export type InsertSavedColumnData = z.infer<typeof insertSavedColumnDataSchema>;
