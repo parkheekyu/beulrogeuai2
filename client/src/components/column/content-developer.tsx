@@ -3,7 +3,10 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
-import { Sparkles, Search, BookOpen, AlertCircle, CheckCircle2, Edit3, Save, X } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
+import { Sparkles, Search, BookOpen, AlertCircle, CheckCircle2, Edit3, Save, X, Settings } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
 import type { ColumnData } from "@/lib/types";
 
@@ -35,10 +38,12 @@ interface ResearchResult {
 }
 
 export default function ContentDeveloper({ columnData, researchData, onResearchComplete }: ContentDeveloperProps) {
+  const [isEnabled, setIsEnabled] = useState(true);
   const [isResearching, setIsResearching] = useState(false);
   const [researchResult, setResearchResult] = useState<ResearchResult | null>(researchData || null);
   const [isEditing, setIsEditing] = useState(false);
   const [editingText, setEditingText] = useState("");
+  const [customPrompt, setCustomPrompt] = useState("");
 
   // researchData가 변경되면 researchResult 업데이트
   useEffect(() => {
@@ -81,6 +86,42 @@ export default function ContentDeveloper({ columnData, researchData, onResearchC
     }
   };
 
+  const handleCustomResearch = async () => {
+    if (!customPrompt.trim()) {
+      return;
+    }
+
+    setIsResearching(true);
+    try {
+      const response = await fetch("/api/research-content", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          topic: customPrompt.trim(),
+          subtitles: ["추가 조사", "심화 분석", "실전 적용"],
+          targetAudience: columnData.targetAudience,
+          problem: columnData.problem,
+          category: columnData.category,
+          businessProfile: columnData.businessProfile,
+          customPrompt: true
+        })
+      });
+
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+      
+      const result = await response.json() as ResearchResult;
+      setResearchResult(result);
+      onResearchComplete(result);
+      setCustomPrompt("");
+    } catch (error) {
+      console.error("Custom research error:", error);
+    } finally {
+      setIsResearching(false);
+    }
+  };
+
   const handleEdit = (field: keyof ResearchResult, currentValue: any) => {
     setEditingText(Array.isArray(currentValue) ? currentValue.join('\n') : currentValue);
     setIsEditing(true);
@@ -111,12 +152,57 @@ export default function ContentDeveloper({ columnData, researchData, onResearchC
 
   const canResearch = columnData.topic.trim() && columnData.subtitles.some(s => s.trim());
 
+  // isEnabled가 false면 컴포넌트를 렌더링하지 않음
+  if (!isEnabled) {
+    return (
+      <Card className="mb-6">
+        <CardHeader>
+          <CardTitle className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <BookOpen className="w-5 h-5 text-slate-400" />
+              콘텐츠 디벨로퍼 (비활성화)
+            </div>
+            <div className="flex items-center gap-2">
+              <Label htmlFor="content-developer-toggle" className="text-sm text-slate-600">
+                사용
+              </Label>
+              <Switch
+                id="content-developer-toggle"
+                checked={isEnabled}
+                onCheckedChange={setIsEnabled}
+                data-testid="switch-content-developer"
+              />
+            </div>
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <p className="text-sm text-slate-500">
+            콘텐츠 디벨로퍼가 비활성화되었습니다. 위의 토글을 클릭하여 활성화하세요.
+          </p>
+        </CardContent>
+      </Card>
+    );
+  }
+
   return (
     <Card className="mb-6">
       <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <BookOpen className="w-5 h-5 text-blue-600" />
-          콘텐츠 디벨로퍼
+        <CardTitle className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <BookOpen className="w-5 h-5 text-blue-600" />
+            콘텐츠 디벨로퍼
+          </div>
+          <div className="flex items-center gap-2">
+            <Label htmlFor="content-developer-toggle" className="text-sm text-slate-600">
+              사용
+            </Label>
+            <Switch
+              id="content-developer-toggle"
+              checked={isEnabled}
+              onCheckedChange={setIsEnabled}
+              data-testid="switch-content-developer"
+            />
+          </div>
         </CardTitle>
         <p className="text-sm text-gray-600">
           입력한 주제와 소제목을 바탕으로 전문화된 지식을 조사하여 정확하고 권위있는 칼럼 작성을 지원합니다
@@ -148,6 +234,47 @@ export default function ContentDeveloper({ columnData, researchData, onResearchC
               주제와 소제목을 먼저 입력해주세요
             </div>
           )}
+        </div>
+
+        {/* 커스텀 프롬프트 섹션 */}
+        <div className="border-t pt-4 space-y-3">
+          <div className="flex items-center gap-2 text-sm text-slate-600">
+            <Settings className="w-4 h-4" />
+            추가 조사 프롬프트
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="custom-prompt" className="text-sm">
+              새로운 주제로 조사하기
+            </Label>
+            <div className="flex gap-2">
+              <Input
+                id="custom-prompt"
+                value={customPrompt}
+                onChange={(e) => setCustomPrompt(e.target.value)}
+                placeholder="예: 학습 동기 유발 방법에 대해 더 자세히 조사해줘"
+                className="flex-1"
+                data-testid="input-custom-prompt"
+              />
+              <Button
+                onClick={handleCustomResearch}
+                disabled={!customPrompt.trim() || isResearching}
+                variant="outline"
+                data-testid="button-custom-research"
+              >
+                {isResearching ? (
+                  <Sparkles className="w-4 h-4 animate-spin" />
+                ) : (
+                  <>
+                    <Search className="w-4 h-4 mr-1" />
+                    조사
+                  </>
+                )}
+              </Button>
+            </div>
+            <p className="text-xs text-slate-500">
+              기존 조사 결과를 새로운 내용으로 업데이트합니다
+            </p>
+          </div>
         </div>
 
         {researchResult && (
