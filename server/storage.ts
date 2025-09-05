@@ -5,7 +5,8 @@ import {
   adCreations, type AdCreation, type InsertAdCreation,
   businessProfiles, type BusinessProfile, type InsertBusinessProfile,
   references, type Reference, type InsertReference,
-  savedColumnData, type SavedColumnData, type InsertSavedColumnData
+  savedColumnData, type SavedColumnData, type InsertSavedColumnData,
+  customPrompts, type CustomPrompt, type InsertCustomPrompt
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and } from "drizzle-orm";
@@ -51,6 +52,15 @@ export interface IStorage {
   getSavedColumnDataById(userId: string, id: number): Promise<SavedColumnData | undefined>;
   saveSavedColumnData(data: InsertSavedColumnData): Promise<SavedColumnData>;
   deleteSavedColumnData(userId: string, id: number): Promise<boolean>;
+  
+  // Custom prompt methods with user association
+  getUserCustomPrompts(userId: string): Promise<CustomPrompt[]>;
+  getCustomPrompt(id: number): Promise<CustomPrompt | undefined>;
+  getUserDefaultPrompt(userId: string): Promise<CustomPrompt | undefined>;
+  createCustomPrompt(prompt: InsertCustomPrompt): Promise<CustomPrompt>;
+  updateCustomPrompt(id: number, updateData: Partial<InsertCustomPrompt>): Promise<CustomPrompt | null>;
+  deleteCustomPrompt(id: number): Promise<boolean>;
+  setDefaultPrompt(userId: string, promptId: number): Promise<boolean>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -256,6 +266,87 @@ export class DatabaseStorage implements IStorage {
     const result = await db
       .delete(savedColumnData)
       .where(and(eq(savedColumnData.id, id), eq(savedColumnData.userId, userId)));
+    return (result.rowCount || 0) > 0;
+  }
+
+  // Custom prompt operations with user association
+  async getUserCustomPrompts(userId: string): Promise<CustomPrompt[]> {
+    return await db.select()
+      .from(customPrompts)
+      .where(eq(customPrompts.userId, userId))
+      .orderBy(customPrompts.createdAt);
+  }
+
+  async getCustomPrompt(id: number): Promise<CustomPrompt | undefined> {
+    const [prompt] = await db.select()
+      .from(customPrompts)
+      .where(eq(customPrompts.id, id));
+    return prompt;
+  }
+
+  async getUserDefaultPrompt(userId: string): Promise<CustomPrompt | undefined> {
+    const [prompt] = await db.select()
+      .from(customPrompts)
+      .where(and(eq(customPrompts.userId, userId), eq(customPrompts.isDefault, true)));
+    return prompt;
+  }
+
+  async createCustomPrompt(promptData: InsertCustomPrompt): Promise<CustomPrompt> {
+    // 새로운 기본 프롬프트를 생성하는 경우, 기존 기본 프롬프트를 해제
+    if (promptData.isDefault) {
+      await db.update(customPrompts)
+        .set({ isDefault: false })
+        .where(and(eq(customPrompts.userId, promptData.userId), eq(customPrompts.isDefault, true)));
+    }
+
+    const [prompt] = await db
+      .insert(customPrompts)
+      .values(promptData)
+      .returning();
+    return prompt;
+  }
+
+  async updateCustomPrompt(id: number, updateData: Partial<InsertCustomPrompt>): Promise<CustomPrompt | null> {
+    // 기본 프롬프트로 설정하는 경우, 다른 기본 프롬프트들을 해제
+    if (updateData.isDefault) {
+      const [currentPrompt] = await db.select()
+        .from(customPrompts)
+        .where(eq(customPrompts.id, id));
+      
+      if (currentPrompt) {
+        await db.update(customPrompts)
+          .set({ isDefault: false })
+          .where(and(eq(customPrompts.userId, currentPrompt.userId), eq(customPrompts.isDefault, true)));
+      }
+    }
+
+    const [prompt] = await db
+      .update(customPrompts)
+      .set({
+        ...updateData,
+        updatedAt: new Date(),
+      })
+      .where(eq(customPrompts.id, id))
+      .returning();
+    return prompt || null;
+  }
+
+  async deleteCustomPrompt(id: number): Promise<boolean> {
+    const result = await db.delete(customPrompts).where(eq(customPrompts.id, id));
+    return (result.rowCount || 0) > 0;
+  }
+
+  async setDefaultPrompt(userId: string, promptId: number): Promise<boolean> {
+    // 기존 기본 프롬프트 해제
+    await db.update(customPrompts)
+      .set({ isDefault: false })
+      .where(and(eq(customPrompts.userId, userId), eq(customPrompts.isDefault, true)));
+
+    // 새로운 기본 프롬프트 설정
+    const result = await db.update(customPrompts)
+      .set({ isDefault: true })
+      .where(and(eq(customPrompts.id, promptId), eq(customPrompts.userId, userId)));
+    
     return (result.rowCount || 0) > 0;
   }
 }

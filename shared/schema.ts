@@ -228,6 +228,23 @@ export const insertSavedColumnDataSchema = createInsertSchema(savedColumnData).o
   updatedAt: true,
 });
 
+// 사용자 정의 프롬프트 테이블
+export const customPrompts = pgTable("custom_prompts", {
+  id: serial("id").primaryKey(),
+  userId: varchar("user_id").notNull().references(() => users.id),
+  name: text("name").notNull(),
+  content: text("content").notNull(),
+  isDefault: boolean("is_default").default(false),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertCustomPromptSchema = createInsertSchema(customPrompts).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
 // Type definitions
 export type UpsertUser = typeof users.$inferInsert;
 export type User = typeof users.$inferSelect;
@@ -243,3 +260,5 @@ export type InsertAdTemplate = z.infer<typeof insertAdTemplateSchema>;
 export type InsertAdCreation = z.infer<typeof insertAdCreationSchema>;
 export type SavedColumnData = typeof savedColumnData.$inferSelect;
 export type InsertSavedColumnData = z.infer<typeof insertSavedColumnDataSchema>;
+export type CustomPrompt = typeof customPrompts.$inferSelect;
+export type InsertCustomPrompt = z.infer<typeof insertCustomPromptSchema>;

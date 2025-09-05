@@ -75,6 +75,8 @@ export default function ColumnGenerator() {
   const [showPromptDialog, setShowPromptDialog] = useState(false);
   const [customPrompt, setCustomPrompt] = useState('');
   const [defaultPromptTemplate, setDefaultPromptTemplate] = useState('');
+  const [savedPrompts, setSavedPrompts] = useState<any[]>([]);
+  const [promptName, setPromptName] = useState('');
 
   // Load data from localStorage on component mount
   useEffect(() => {
@@ -312,7 +314,8 @@ export default function ColumnGenerator() {
           ...columnData,
           pdfContent: pdfContent || undefined,
           researchData: researchData || undefined,
-          additionalPrompt: additionalPrompt || undefined
+          additionalPrompt: additionalPrompt || undefined,
+          customPrompt: additionalPrompt || undefined
         })
       });
 
@@ -528,15 +531,34 @@ export default function ColumnGenerator() {
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem onClick={async () => {
-                // 기본 프롬프트 템플릿 가져오기
+                // 기본 프롬프트 템플릿과 저장된 프롬프트들 가져오기
                 try {
-                  const response = await fetch('/api/columns/prompt-template');
-                  if (response.ok) {
-                    const data = await response.json();
+                  const [templateResponse, promptsResponse, defaultResponse] = await Promise.all([
+                    fetch('/api/columns/prompt-template'),
+                    fetch('/api/custom-prompts'),
+                    fetch('/api/custom-prompts/default')
+                  ]);
+                  
+                  if (templateResponse.ok) {
+                    const data = await templateResponse.json();
                     setDefaultPromptTemplate(data.promptTemplate);
                   }
+                  
+                  if (promptsResponse.ok) {
+                    const data = await promptsResponse.json();
+                    setSavedPrompts(data);
+                  }
+                  
+                  if (defaultResponse.ok) {
+                    const data = await defaultResponse.json();
+                    if (data.defaultPrompt) {
+                      setCustomPrompt(data.defaultPrompt.content);
+                    } else {
+                      setCustomPrompt('');
+                    }
+                  }
                 } catch (error) {
-                  console.error('Error fetching prompt template:', error);
+                  console.error('Error fetching prompts:', error);
                 }
                 setShowPromptDialog(true);
               }}>
@@ -612,17 +634,88 @@ export default function ColumnGenerator() {
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
-            <Textarea
-              value={customPrompt || defaultPromptTemplate}
-              onChange={(e) => setCustomPrompt(e.target.value)}
-              placeholder="프롬프트를 입력하세요..."
-              className="min-h-[400px] font-mono text-sm"
-            />
+            {/* 저장된 프롬프트 목록 */}
+            {savedPrompts.length > 0 && (
+              <div className="space-y-2">
+                <label className="text-sm font-medium">저장된 프롬프트</label>
+                <div className="flex flex-wrap gap-2">
+                  {savedPrompts.map((prompt) => (
+                    <Button
+                      key={prompt.id}
+                      variant={prompt.isDefault ? "default" : "outline"}
+                      size="sm"
+                      onClick={() => setCustomPrompt(prompt.content)}
+                      className="text-xs"
+                    >
+                      {prompt.name}
+                      {prompt.isDefault && " (기본)"}
+                    </Button>
+                  ))}
+                </div>
+              </div>
+            )}
+            
+            {/* 프롬프트 입력 영역 */}
+            <div className="space-y-2">
+              <label className="text-sm font-medium">프롬프트 내용</label>
+              <Textarea
+                value={customPrompt || defaultPromptTemplate}
+                onChange={(e) => setCustomPrompt(e.target.value)}
+                placeholder="프롬프트를 입력하세요..."
+                className="min-h-[400px] font-mono text-sm"
+              />
+            </div>
+            
+            {/* 프롬프트 저장 */}
+            <div className="flex items-center space-x-2">
+              <input
+                type="text"
+                value={promptName}
+                onChange={(e) => setPromptName(e.target.value)}
+                placeholder="프롬프트 이름"
+                className="flex-1 px-3 py-2 border border-gray-300 rounded-md text-sm"
+              />
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={async () => {
+                  if (!promptName.trim() || !customPrompt.trim()) {
+                    alert('프롬프트 이름과 내용을 모두 입력해주세요.');
+                    return;
+                  }
+                  
+                  try {
+                    const response = await fetch('/api/custom-prompts', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({
+                        name: promptName,
+                        content: customPrompt,
+                        isDefault: false
+                      })
+                    });
+                    
+                    if (response.ok) {
+                      const newPrompt = await response.json();
+                      setSavedPrompts([...savedPrompts, newPrompt]);
+                      setPromptName('');
+                      alert('프롬프트가 저장되었습니다.');
+                    }
+                  } catch (error) {
+                    console.error('Error saving prompt:', error);
+                  }
+                }}
+              >
+                저장
+              </Button>
+            </div>
+            
             <div className="flex justify-end space-x-2">
               <Button
                 variant="outline"
                 onClick={() => {
                   setCustomPrompt('');
+                  setPromptName('');
                   setShowPromptDialog(false);
                 }}
               >

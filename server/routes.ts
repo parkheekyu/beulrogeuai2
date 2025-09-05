@@ -103,6 +103,104 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Custom prompt endpoints
+  app.get("/api/custom-prompts", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const prompts = await storage.getUserCustomPrompts(userId);
+      res.json(prompts);
+    } catch (error) {
+      console.error('Error getting custom prompts:', error);
+      res.status(500).json({ message: "사용자 정의 프롬프트를 가져오는데 실패했습니다" });
+    }
+  });
+
+  app.get("/api/custom-prompts/default", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const defaultPrompt = await storage.getUserDefaultPrompt(userId);
+      res.json({ defaultPrompt });
+    } catch (error) {
+      console.error('Error getting default prompt:', error);
+      res.status(500).json({ message: "기본 프롬프트를 가져오는데 실패했습니다" });
+    }
+  });
+
+  app.post("/api/custom-prompts", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { name, content, isDefault } = req.body;
+      
+      const prompt = await storage.createCustomPrompt({
+        userId,
+        name,
+        content,
+        isDefault: isDefault || false
+      });
+      
+      res.json(prompt);
+    } catch (error) {
+      console.error('Error creating custom prompt:', error);
+      res.status(500).json({ message: "프롬프트 저장에 실패했습니다" });
+    }
+  });
+
+  app.put("/api/custom-prompts/:id", isAuthenticated, async (req: any, res) => {
+    try {
+      const promptId = parseInt(req.params.id);
+      const { name, content, isDefault } = req.body;
+      
+      const prompt = await storage.updateCustomPrompt(promptId, {
+        name,
+        content,
+        isDefault
+      });
+      
+      if (!prompt) {
+        return res.status(404).json({ message: "프롬프트를 찾을 수 없습니다" });
+      }
+      
+      res.json(prompt);
+    } catch (error) {
+      console.error('Error updating custom prompt:', error);
+      res.status(500).json({ message: "프롬프트 수정에 실패했습니다" });
+    }
+  });
+
+  app.delete("/api/custom-prompts/:id", isAuthenticated, async (req: any, res) => {
+    try {
+      const promptId = parseInt(req.params.id);
+      const success = await storage.deleteCustomPrompt(promptId);
+      
+      if (!success) {
+        return res.status(404).json({ message: "프롬프트를 찾을 수 없습니다" });
+      }
+      
+      res.json({ success: true });
+    } catch (error) {
+      console.error('Error deleting custom prompt:', error);
+      res.status(500).json({ message: "프롬프트 삭제에 실패했습니다" });
+    }
+  });
+
+  app.post("/api/custom-prompts/:id/set-default", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const promptId = parseInt(req.params.id);
+      
+      const success = await storage.setDefaultPrompt(userId, promptId);
+      
+      if (!success) {
+        return res.status(404).json({ message: "프롬프트를 찾을 수 없습니다" });
+      }
+      
+      res.json({ success: true });
+    } catch (error) {
+      console.error('Error setting default prompt:', error);
+      res.status(500).json({ message: "기본 프롬프트 설정에 실패했습니다" });
+    }
+  });
+
   // Get current prompt template endpoint
   app.get("/api/columns/prompt-template", isAuthenticated, async (req: any, res) => {
     try {
@@ -209,6 +307,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         pdfContent,
         researchData,
         additionalPrompt,
+        customPrompt,
         ...otherData
       } = req.body;
       
@@ -279,7 +378,7 @@ ${ref.description}
           researchData: researchData,
           categoryReferences: categoryReferences,
           additionalPrompt: additionalPrompt
-        });
+        }, customPrompt);
       } catch (aiError) {
         console.log('AI column generation failed, using sample content:', aiError);
         

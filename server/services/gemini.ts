@@ -115,7 +115,7 @@ interface ColumnGenerationRequest {
   additionalPrompt?: string;
 }
 
-export async function generateColumn(data: ColumnGenerationRequest) {
+export async function generateColumn(data: ColumnGenerationRequest, customPrompt?: string) {
   const categoryReferencesInfo = data.categoryReferences ? `
 
 = 카테고리 레퍼런스 참고 자료 =
@@ -155,7 +155,35 @@ ${data.researchData.actionable_tips ? `실행 가능한 팁:
 ${data.researchData.actionable_tips.map((tip: string) => `• ${tip}`).join('\n')}` : ''}
 ` : '';
 
-  const prompt = `## 자연스러운 한국어 글쓰기 규칙
+  // 사용자 정의 프롬프트가 있으면 사용, 없으면 기본 프롬프트 사용
+  const basePrompt = customPrompt || `## 자연스러운 한국어 글쓰기 규칙`;
+  
+  const prompt = customPrompt ? customPrompt.replace(/\[메인키워드가 여기에 표시됩니다\]/g, data.mainKeyword || '')
+    .replace(/\[관련키워드들이 여기에 표시됩니다\]/g, data.relatedKeywords || '')
+    .replace(/\[제목이 여기에 표시됩니다\]/g, data.title || '')
+    .replace(/\[소제목들이 여기에 표시됩니다\]/g, data.subtitles?.filter((s: string) => s.trim()).join(', ') || '')
+    .replace(/\[카테고리가 여기에 표시됩니다\]/g, data.category || '')
+    .replace(/\[타겟독자가 여기에 표시됩니다\]/g, data.targetAudience || '')
+    .replace(/\[핵심문제가 여기에 표시됩니다\]/g, data.problem || '')
+    .replace(/\[해결책이 여기에 표시됩니다\]/g, data.solution || '')
+    .replace(/\[행동유도가 여기에 표시됩니다\]/g, data.actionInduction || '')
+    .replace(/\[작성자 프로필 정보가 여기에 표시됩니다\]/g, data.businessProfile ? Object.entries(data.businessProfile)
+      .filter(([key, value]) => value && value.toString().trim())
+      .map(([key, value]) => `${key}: ${value}`)
+      .join('\n') : '') + 
+    (categoryReferencesInfo ? `\n\n${categoryReferencesInfo}` : '') +
+    (researchInfo ? `\n\n${researchInfo}` : '') +
+    (data.ctaSettings && data.ctaSettings.headline ? `\n\n## CTA 설정 정보
+콜투액션 헤드라인: ${data.ctaSettings.headline}
+콜투액션 설명: ${data.ctaSettings.description}
+버튼 텍스트: ${data.ctaSettings.buttonText}
+연락처 정보: ${data.ctaSettings.contactInfo}
+긴급성 메시지: ${data.ctaSettings.urgency}
+
+결론 부분에 위 CTA 설정 정보를 자연스럽게 녹여서 포함해주세요.` : '') +
+    (data.additionalPrompt ? `\n\n## 추가 요청사항
+사용자의 추가 요청: ${data.additionalPrompt}
+위 추가 요청사항을 칼럼 내용에 자연스럽게 반영해주세요.` : '') : `## 자연스러운 한국어 글쓰기 규칙
 반드시 2500자 이하로 칼럼을 작성합니다. 
 자연스럽고 매끄러운 한국어로 작성하되, 실제 전문가가 대화하듯 편안하고 친근한 어투를 사용하세요.
 문장 간 연결이 부드럽고, 읽는 흐름이 자연스럽도록 작성해주세요.
