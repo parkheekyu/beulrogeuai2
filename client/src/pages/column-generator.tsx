@@ -1,6 +1,22 @@
 import { useState, useEffect } from "react";
-import { Save } from "lucide-react";
+import { Save, ChevronDown, Settings } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  DropdownMenuSeparator,
+} from "@/components/ui/dropdown-menu";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import AiAutoFill from "@/components/column/ai-auto-fill";
@@ -56,6 +72,9 @@ export default function ColumnGenerator() {
 
   const [generatedColumn, setGeneratedColumn] = useState<GeneratedColumn | null>(null);
   const [researchData, setResearchData] = useState<any>(null);
+  const [showPromptDialog, setShowPromptDialog] = useState(false);
+  const [customPrompt, setCustomPrompt] = useState('');
+  const [defaultPromptTemplate, setDefaultPromptTemplate] = useState('');
 
   // Load data from localStorage on component mount
   useEffect(() => {
@@ -493,13 +512,39 @@ export default function ColumnGenerator() {
           <p className="text-sm text-slate-500">AI 기반 전문 칼럼 자동 생성</p>
         </div>
         <div className="flex items-center space-x-4">
-          <Button 
-            onClick={() => generateColumn()} 
-            disabled={isGenerating || !columnData.mainKeyword || !columnData.title}
-            className="bg-blue-600 hover:bg-blue-700"
-          >
-            {isGenerating ? "생성 중..." : "칼럼 생성하기"}
-          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button 
+                disabled={isGenerating || !columnData.mainKeyword || !columnData.title}
+                className="bg-blue-600 hover:bg-blue-700"
+              >
+                {isGenerating ? "생성 중..." : "칼럼 생성하기"}
+                <ChevronDown className="w-4 h-4 ml-2" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onClick={() => generateColumn()}>
+                기본 프롬프트로 생성
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onClick={async () => {
+                // 기본 프롬프트 템플릿 가져오기
+                try {
+                  const response = await fetch('/api/columns/prompt-template');
+                  if (response.ok) {
+                    const data = await response.json();
+                    setDefaultPromptTemplate(data.promptTemplate);
+                  }
+                } catch (error) {
+                  console.error('Error fetching prompt template:', error);
+                }
+                setShowPromptDialog(true);
+              }}>
+                <Settings className="w-4 h-4 mr-2" />
+                프롬프트 수정하기
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
           
           {generatedColumn && (
             <Button 
@@ -556,6 +601,46 @@ export default function ColumnGenerator() {
           <PdfUpload onContentExtracted={setPdfContent} />
         </div>
       </main>
+
+      {/* 프롬프트 수정 다이얼로그 */}
+      <Dialog open={showPromptDialog} onOpenChange={setShowPromptDialog}>
+        <DialogContent className="max-w-4xl max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>글쓰기 프롬프트 수정</DialogTitle>
+            <DialogDescription>
+              AI가 칼럼을 생성할 때 사용할 프롬프트를 수정할 수 있습니다. 현재 사용 중인 프롬프트가 기본값으로 표시됩니다.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <Textarea
+              value={customPrompt || defaultPromptTemplate}
+              onChange={(e) => setCustomPrompt(e.target.value)}
+              placeholder="프롬프트를 입력하세요..."
+              className="min-h-[400px] font-mono text-sm"
+            />
+            <div className="flex justify-end space-x-2">
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setCustomPrompt('');
+                  setShowPromptDialog(false);
+                }}
+              >
+                취소
+              </Button>
+              <Button
+                onClick={() => {
+                  setShowPromptDialog(false);
+                  generateColumn(customPrompt || undefined);
+                }}
+                disabled={isGenerating}
+              >
+                이 프롬프트로 생성
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
