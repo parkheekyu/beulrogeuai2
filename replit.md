@@ -37,6 +37,12 @@ Preferred communication style: Simple, everyday language.
 - **Authentication**: Simple email/password login system with session-based authentication and user data isolation.
 - **Content Quality**: Strict prompt rules for column generation enforce quality, length limits, plain text output, and specific stylistic guidelines (e.g., no markdown, specific sentence structures, scientific evidence).
 - **Keyword Analysis**: Advanced Korean morpheme analysis, TF-IDF scoring, co-occurrence networks, semantic categorization, and comprehensive UI for visualizing keyword relationships.
+- **Custom Prompt Management (GPTs-style)**: Users can create, save, and manage custom writing prompts for different content types (brand blogs, reviews, general columns). Each prompt is tied to a specific content type, allowing users to build specialized writing workflows similar to OpenAI's GPTs. Features include:
+  - Multiple saved prompts per user per content type
+  - Content type selection (brand_blog, review, column)
+  - Default prompt settings per content type
+  - Real-time prompt template viewing and editing
+  - Persistent storage with database integration
 
 ## External Dependencies
 

@@ -652,10 +652,29 @@ export default function ColumnGenerator() {
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
+            {/* 현재 글쓰기 유형 표시 */}
+            <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+              <div className="flex items-center gap-2">
+                <div className="text-sm font-medium text-blue-900">현재 유형:</div>
+                <div className="text-sm font-bold text-blue-700">
+                  {contentType === 'brand_blog' && '브랜드블로그'}
+                  {contentType === 'review' && '리뷰'}
+                  {contentType === 'column' && '일반 칼럼'}
+                </div>
+              </div>
+              <div className="text-xs text-blue-600 mt-1">
+                이 유형에 맞는 프롬프트만 표시됩니다
+              </div>
+            </div>
+            
             {/* 저장된 프롬프트 목록 */}
             {savedPrompts.length > 0 && (
               <div className="space-y-2">
-                <label className="text-sm font-medium">저장된 프롬프트</label>
+                <label className="text-sm font-medium">저장된 {
+                  contentType === 'brand_blog' ? '브랜드블로그' :
+                  contentType === 'review' ? '리뷰' :
+                  '일반 칼럼'
+                } 프롬프트</label>
                 <div className="flex flex-wrap gap-2">
                   {savedPrompts.map((prompt) => (
                     <Button
@@ -664,9 +683,10 @@ export default function ColumnGenerator() {
                       size="sm"
                       onClick={() => setCustomPrompt(prompt.content)}
                       className="text-xs"
+                      data-testid={`button-prompt-${prompt.id}`}
                     >
                       {prompt.name}
-                      {prompt.isDefault && " (기본)"}
+                      {prompt.isDefault && " ⭐"}
                     </Button>
                   ))}
                 </div>
