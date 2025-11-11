@@ -234,6 +234,7 @@ export const customPrompts = pgTable("custom_prompts", {
   userId: varchar("user_id").notNull().references(() => users.id),
   name: text("name").notNull(),
   content: text("content").notNull(),
+  contentType: text("content_type").notNull().default("brand_blog"), // "brand_blog", "review", "column"
   isDefault: boolean("is_default").default(false),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),

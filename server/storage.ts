@@ -270,10 +270,15 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Custom prompt operations with user association
-  async getUserCustomPrompts(userId: string): Promise<CustomPrompt[]> {
+  async getUserCustomPrompts(userId: string, contentType?: string): Promise<CustomPrompt[]> {
+    const conditions = [eq(customPrompts.userId, userId)];
+    if (contentType) {
+      conditions.push(eq(customPrompts.contentType, contentType));
+    }
+    
     return await db.select()
       .from(customPrompts)
-      .where(eq(customPrompts.userId, userId))
+      .where(and(...conditions))
       .orderBy(customPrompts.createdAt);
   }
 
@@ -284,19 +289,28 @@ export class DatabaseStorage implements IStorage {
     return prompt;
   }
 
-  async getUserDefaultPrompt(userId: string): Promise<CustomPrompt | undefined> {
+  async getUserDefaultPrompt(userId: string, contentType?: string): Promise<CustomPrompt | undefined> {
+    const conditions = [eq(customPrompts.userId, userId), eq(customPrompts.isDefault, true)];
+    if (contentType) {
+      conditions.push(eq(customPrompts.contentType, contentType));
+    }
+    
     const [prompt] = await db.select()
       .from(customPrompts)
-      .where(and(eq(customPrompts.userId, userId), eq(customPrompts.isDefault, true)));
+      .where(and(...conditions));
     return prompt;
   }
 
   async createCustomPrompt(promptData: InsertCustomPrompt): Promise<CustomPrompt> {
-    // 새로운 기본 프롬프트를 생성하는 경우, 기존 기본 프롬프트를 해제
+    // 새로운 기본 프롬프트를 생성하는 경우, 같은 contentType의 기존 기본 프롬프트를 해제
     if (promptData.isDefault) {
       await db.update(customPrompts)
         .set({ isDefault: false })
-        .where(and(eq(customPrompts.userId, promptData.userId), eq(customPrompts.isDefault, true)));
+        .where(and(
+          eq(customPrompts.userId, promptData.userId), 
+          eq(customPrompts.isDefault, true),
+          eq(customPrompts.contentType, promptData.contentType || 'brand_blog')
+        ));
     }
 
     const [prompt] = await db

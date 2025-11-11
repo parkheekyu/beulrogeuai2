@@ -107,7 +107,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/custom-prompts", isAuthenticated, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
-      const prompts = await storage.getUserCustomPrompts(userId);
+      const contentType = req.query.contentType as string | undefined;
+      const prompts = await storage.getUserCustomPrompts(userId, contentType);
       res.json(prompts);
     } catch (error) {
       console.error('Error getting custom prompts:', error);
@@ -118,7 +119,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/custom-prompts/default", isAuthenticated, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
-      const defaultPrompt = await storage.getUserDefaultPrompt(userId);
+      const contentType = req.query.contentType as string | undefined;
+      const defaultPrompt = await storage.getUserDefaultPrompt(userId, contentType);
       res.json({ defaultPrompt });
     } catch (error) {
       console.error('Error getting default prompt:', error);
@@ -129,12 +131,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/custom-prompts", isAuthenticated, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
-      const { name, content, isDefault } = req.body;
+      const { name, content, contentType, isDefault } = req.body;
       
       const prompt = await storage.createCustomPrompt({
         userId,
         name,
         content,
+        contentType: contentType || 'brand_blog',
         isDefault: isDefault || false
       });
       

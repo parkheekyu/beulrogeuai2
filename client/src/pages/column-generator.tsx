@@ -77,6 +77,7 @@ export default function ColumnGenerator() {
   const [defaultPromptTemplate, setDefaultPromptTemplate] = useState('');
   const [savedPrompts, setSavedPrompts] = useState<any[]>([]);
   const [promptName, setPromptName] = useState('');
+  const [contentType, setContentType] = useState<'brand_blog' | 'review' | 'column'>('brand_blog');
 
   // Load data from localStorage on component mount
   useEffect(() => {
@@ -510,9 +511,26 @@ export default function ColumnGenerator() {
     <div className="flex-1 flex flex-col overflow-hidden">
       {/* Header */}
       <header className="h-16 bg-white border-b border-slate-200 flex items-center justify-between px-6">
-        <div>
-          <h1 className="text-xl font-bold text-slate-800">칼럼 생성기</h1>
-          <p className="text-sm text-slate-500">AI 기반 전문 칼럼 자동 생성</p>
+        <div className="flex items-center gap-6">
+          <div>
+            <h1 className="text-xl font-bold text-slate-800">칼럼 생성기</h1>
+            <p className="text-sm text-slate-500">AI 기반 전문 칼럼 자동 생성</p>
+          </div>
+          
+          {/* 글쓰기 유형 선택 */}
+          <div className="flex items-center gap-2 ml-8">
+            <label className="text-sm font-medium text-slate-600">글쓰기 유형:</label>
+            <select
+              value={contentType}
+              onChange={(e) => setContentType(e.target.value as 'brand_blog' | 'review' | 'column')}
+              className="px-4 py-2 border border-slate-300 rounded-lg text-sm bg-white hover:border-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              data-testid="select-content-type"
+            >
+              <option value="brand_blog">브랜드블로그</option>
+              <option value="review">리뷰</option>
+              <option value="column">일반 칼럼</option>
+            </select>
+          </div>
         </div>
         <div className="flex items-center space-x-4">
           <DropdownMenu>
@@ -535,8 +553,8 @@ export default function ColumnGenerator() {
                 try {
                   const [templateResponse, promptsResponse, defaultResponse] = await Promise.all([
                     fetch('/api/columns/prompt-template'),
-                    fetch('/api/custom-prompts'),
-                    fetch('/api/custom-prompts/default')
+                    fetch(`/api/custom-prompts?contentType=${contentType}`),
+                    fetch(`/api/custom-prompts/default?contentType=${contentType}`)
                   ]);
                   
                   if (templateResponse.ok) {
@@ -691,6 +709,7 @@ export default function ColumnGenerator() {
                       body: JSON.stringify({
                         name: promptName,
                         content: customPrompt,
+                        contentType: contentType,
                         isDefault: false
                       })
                     });
