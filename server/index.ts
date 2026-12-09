@@ -1,10 +1,10 @@
+import "./env";
 import express, { type Request, Response, NextFunction } from "express";
 import { registerRoutes } from "./routes";
 import { setupVite, serveStatic, log } from "./vite";
 
-// Set Gemini API key if not already set
 if (!process.env.GEMINI_API_KEY) {
-  process.env.GEMINI_API_KEY = "REMOVED_API_KEY";
+  console.warn("[env] GEMINI_API_KEY가 없습니다. .env 또는 환경변수로 설정하세요.");
 }
 
 const app = express();
@@ -69,7 +69,7 @@ app.use((req, res, next) => {
   server.listen({
     port,
     host: "0.0.0.0",
-    reusePort: true,
+    reusePort: process.platform === "linux", // macOS는 reusePort 미지원
   }, () => {
     log(`serving on port ${port}`);
   });
